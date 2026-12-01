@@ -2,9 +2,48 @@
 // MODULO INICIO / DASHBOARD
 // ============================
 
+let _pendientesPollingId = null;
+let _pendientesVisibilityInit = false;
+let _ultimoEstadoPendientesKey = null;
+
+function actualizarBadgeUsuariosPendientesSidebar(cantidad) {
+    const badge = document.getElementById("badgeUsuariosPendientesSidebar");
+    if (!badge) return;
+    if (cantidad > 0) {
+        badge.innerText = cantidad;
+        badge.classList.remove("d-none");
+    } else {
+        badge.innerText = "0";
+        badge.classList.add("d-none");
+    }
+}
+
+window.actualizarBadgeUsuariosPendientesSidebar = actualizarBadgeUsuariosPendientesSidebar;
+
+function iniciarAutoRefrescoPendientes() {
+    if (!_pendientesPollingId) {
+        _pendientesPollingId = setInterval(() => {
+            if (document.visibilityState === "visible") {
+                cargarAlertaUsuariosPendientes();
+            }
+        }, 30000);
+    }
+
+    if (!_pendientesVisibilityInit) {
+        _pendientesVisibilityInit = true;
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") {
+                cargarAlertaUsuariosPendientes();
+            }
+        });
+    }
+}
+
 async function verInicio() {
     const container = document.getElementById("seccion-dashboard");
     if (!container) return;
+
+    _ultimoEstadoPendientesKey = null;
 
     // Render baseline layout
     container.innerHTML = `
@@ -67,9 +106,10 @@ async function verInicio() {
         </div>
     `;
 
-    // Cargar alerta de usuarios pendientes y métricas en paralelo
+    // Cargar alerta de usuarios pendientes, métricas e iniciar auto-refresco cada 30s
     cargarAlertaUsuariosPendientes();
     cargarMetricasResumen();
+    iniciarAutoRefrescoPendientes();
 }
 
 async function cargarMetricasResumen() {
@@ -123,17 +163,32 @@ async function cargarMetricasResumen() {
 
 async function cargarAlertaUsuariosPendientes() {
     const alertDiv = document.getElementById("alertUsuariosPendientes");
-    if (!alertDiv) return;
+
+    if (typeof tienePermisoModulo === "function" && !tienePermisoModulo("usuarios", "lectura")) {
+        actualizarBadgeUsuariosPendientesSidebar(0);
+        if (alertDiv) alertDiv.innerHTML = "";
+        return;
+    }
 
     try {
         const res = await api.get("/api/v1/usuarios");
         if (!res.ok) {
-            alertDiv.innerHTML = "";
+            actualizarBadgeUsuariosPendientesSidebar(0);
+            if (alertDiv) alertDiv.innerHTML = "";
             return;
         }
 
         const usuarios = await res.json();
         const pendientes = usuarios.filter(u => u.estado === 'pendiente');
+        actualizarBadgeUsuariosPendientesSidebar(pendientes.length);
+
+        if (!alertDiv) return;
+
+        const estadoKey = pendientes.map(u => `${u.id}:${u.username}`).join("|") || "none";
+        if (estadoKey === _ultimoEstadoPendientesKey && alertDiv.innerHTML !== "") {
+            return;
+        }
+        _ultimoEstadoPendientesKey = estadoKey;
 
         if (pendientes.length > 0) {
             const count = pendientes.length;

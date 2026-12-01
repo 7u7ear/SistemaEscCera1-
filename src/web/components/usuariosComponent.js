@@ -100,6 +100,9 @@ function renderTablaUsuarios(data) {
     // Separar pendientes de activos/otros
     const pendientes = data.filter(u => u.estado === 'pendiente');
     const otros = data.filter(u => u.estado !== 'pendiente');
+    if (typeof window.actualizarBadgeUsuariosPendientesSidebar === 'function') {
+        window.actualizarBadgeUsuariosPendientesSidebar(pendientes.length);
+    }
 
     let html = "";
 
