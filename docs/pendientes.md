@@ -60,6 +60,7 @@
 
 ## 🟡 MEDIA PRIORIDAD
 
+- [ ] Diseño responsivo completo (`dashboard.html` y componentes): menú lateral colapsable/hamburguesa para pantallas chicas (`< 992px`), ajuste de `.main-content`, `flex-wrap` en cabeceras/filtros y `table-responsive` en todas las tablas dinámicas.
 - [ ] Reportes y constancias en PDF (Alumno Regular, pases)
 - [ ] Módulo de Biblioteca (catálogo bibliográfico + préstamos)
 
