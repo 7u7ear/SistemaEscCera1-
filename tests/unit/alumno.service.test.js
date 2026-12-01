@@ -1,0 +1,48 @@
+/**
+ * Unit tests for AlumnoService.
+ */
+
+jest.mock('../../config/database', () => ({
+  query: jest.fn(),
+  getConnection: jest.fn()
+}));
+
+jest.mock('../../src/api/services/auditoria.service', () => ({
+  registrar: jest.fn()
+}));
+
+const db = require('../../config/database');
+const AuditoriaService = require('../../src/api/services/auditoria.service');
+const AlumnoService = require('../../src/api/services/alumno.service');
+
+describe('AlumnoService', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  describe('getAlumnosPorCurso', () => {
+    it('debe excluir alumnos eliminados lógicamente (deleted_at IS NULL)', async () => {
+      const fakeRows = [{ id: 1, apellido: 'PEREZ', nombre: 'JUAN', dni: '40123456' }];
+      db.query.mockResolvedValue([fakeRows]);
+
+      const res = await AlumnoService.getAlumnosPorCurso(3, 2026);
+
+      expect(res).toEqual(fakeRows);
+      const [sql, params] = db.query.mock.calls[0];
+      expect(sql).toContain('a.deleted_at IS NULL');
+      expect(params).toEqual([3, 2026]);
+    });
+  });
+
+  describe('deleteAlumno', () => {
+    it('debe realizar borrado lógico con deleted_at y registrar auditoría', async () => {
+      db.query
+        .mockResolvedValueOnce([[{ id: 10, dni: '42000111' }]])
+        .mockResolvedValueOnce([{ affectedRows: 1 }]);
+
+      await AlumnoService.deleteAlumno(10, 2);
+
+      expect(db.query.mock.calls[1][0]).toContain('UPDATE alumnos SET deleted_at = NOW() WHERE id = ?');
+      expect(db.query.mock.calls[1][1]).toEqual([10]);
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'DELETE', 'ALUMNOS', 10, { dni: '42000111' });
+    });
+  });
+});

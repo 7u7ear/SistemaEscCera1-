@@ -328,7 +328,7 @@ class AlumnoService {
             SELECT a.id, a.apellido, a.nombre, a.dni, a.email, a.fecha_nacimiento, i.anio_lectivo
             FROM inscripciones i
             JOIN alumnos a ON i.alumno_id = a.id
-            WHERE i.curso_id = ? AND i.anio_lectivo = ?
+            WHERE i.curso_id = ? AND i.anio_lectivo = ? AND a.deleted_at IS NULL
             ORDER BY a.apellido ASC, a.nombre ASC
         `, [cursoId, anioLectivo]);
         return rows;
