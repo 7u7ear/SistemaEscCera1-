@@ -90,12 +90,14 @@ class CursoRepository {
 
     async getDocentesMateriasByCurso(curso_id) {
         const [rows] = await db.query(`
-            SELECT DISTINCT
+            SELECT
                 dh.cargo_id,
                 dh.materia_id,
                 m.nombre AS materia_nombre,
                 c.numero_puesto,
                 cd.situacion_revista,
+                cd.estado AS cargo_estado,
+                cd.fecha_inicio,
                 d.id AS docente_id,
                 d.nombre AS docente_nombre,
                 d.apellido AS docente_apellido,
@@ -105,13 +107,13 @@ class CursoRepository {
             JOIN materias m ON dh.materia_id = m.id
             LEFT JOIN cargos c ON dh.cargo_id = c.id
             LEFT JOIN cargo_docente cd ON cd.cargo_id = dh.cargo_id 
-                AND cd.estado = 'activo' 
+                AND cd.estado IN ('activo', 'licencia')
                 AND cd.deleted_at IS NULL
             LEFT JOIN docentes d ON cd.docente_id = d.id 
                 AND d.deleted_at IS NULL
             WHERE dh.curso_id = ? 
               AND dh.deleted_at IS NULL
-            ORDER BY m.nombre ASC, cd.fecha_inicio DESC
+            ORDER BY m.nombre ASC, (cd.estado = 'activo') DESC, cd.fecha_inicio DESC
         `, [curso_id]);
         return rows;
     }

@@ -55,6 +55,13 @@ class CursoService {
         rows.forEach(r => {
             const key = `${r.materia_id}-${r.cargo_id || 'sin_cargo'}`;
             if (!asignacionesMap.has(key)) {
+                const nombreBase = (r.docente_apellido && r.docente_nombre)
+                    ? `${r.docente_apellido}, ${r.docente_nombre}`
+                    : null;
+                const docenteCompleto = nombreBase
+                    ? (r.cargo_estado === 'licencia' ? `${nombreBase} (En Licencia)` : nombreBase)
+                    : 'VACANTE';
+
                 asignacionesMap.set(key, {
                     materia_id: r.materia_id,
                     materia_nombre: r.materia_nombre,
@@ -63,9 +70,7 @@ class CursoService {
                     docente_id: r.docente_id || null,
                     docente_nombre: r.docente_nombre || null,
                     docente_apellido: r.docente_apellido || null,
-                    docente_completo: (r.docente_apellido && r.docente_nombre)
-                        ? `${r.docente_apellido}, ${r.docente_nombre}`
-                        : 'VACANTE',
+                    docente_completo: docenteCompleto,
                     situacion_revista: r.situacion_revista || null,
                     email: r.docente_email || null,
                     telefono: r.docente_telefono || null,
