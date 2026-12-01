@@ -213,7 +213,6 @@ class UsuarioRepository {
             ['SELECT 1 FROM auditoria WHERE user_id = ? LIMIT 1', [userId]],
             ['SELECT 1 FROM alumno_movimientos WHERE usuario_id = ? LIMIT 1', [userId]],
             ['SELECT 1 FROM tramitaciones WHERE created_by = ? LIMIT 1', [userId]],
-            ['SELECT 1 FROM cargos WHERE deleted_by = ? LIMIT 1', [userId]],
             ['SELECT 1 FROM docentes WHERE deleted_by = ? LIMIT 1', [userId]]
         ];
 
