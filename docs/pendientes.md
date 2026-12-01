@@ -60,6 +60,7 @@
 
 ## 🟡 MEDIA PRIORIDAD
 
+- [ ] **Planilla de Firmas (`src/web/components/planillaFirmasComponent.js`)**: Evitar que se recorten el nombre completo del docente y la materia con `...` (actualmente `table-layout: fixed`, `white-space: nowrap`, `overflow: hidden` y `text-overflow: ellipsis` truncan textos largos tanto en pantalla como en `@media print`; permitir salto de línea y ajustar anchos de columna).
 - [ ] Diseño responsivo completo (`dashboard.html` y componentes): menú lateral colapsable/hamburguesa para pantallas chicas (`< 992px`), ajuste de `.main-content`, `flex-wrap` en cabeceras/filtros y `table-responsive` en todas las tablas dinámicas.
 - [ ] Reportes y constancias en PDF (Alumno Regular, pases)
 - [ ] Módulo de Biblioteca (catálogo bibliográfico + préstamos)
