@@ -24,6 +24,7 @@ class CursoController {
                             WHERE cd2.cargo_id = dh.cargo_id 
                               AND cd2.estado = 'activo' 
                               AND cd2.deleted_at IS NULL
+                              AND d.deleted_at IS NULL
                             ORDER BY cd2.fecha_inicio DESC
                             LIMIT 1),
                            (SELECT CONCAT(d.apellido, ', ', d.nombre, ' (En Licencia)')
@@ -32,6 +33,7 @@ class CursoController {
                             WHERE cd3.cargo_id = dh.cargo_id 
                               AND cd3.estado = 'licencia' 
                               AND cd3.deleted_at IS NULL
+                              AND d.deleted_at IS NULL
                             ORDER BY cd3.fecha_inicio DESC
                             LIMIT 1)
                        ) AS docente_display,

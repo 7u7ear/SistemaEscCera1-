@@ -18,10 +18,21 @@ class DocenteRepository {
         return rows[0];
     }
 
-    async findDuplicate(rrhh_id, dni, cuil, excludeId = null) {
-        let sql = "SELECT id FROM docentes WHERE (rrhh_id = ? OR dni = ? OR cuil = ?) AND deleted_at IS NULL";
+    async findDuplicate(rrhh_id, dni, cuil, excludeId = null, fichaCensal = null, email = null) {
+        const conditions = ['rrhh_id = ?', 'dni = ?', 'cuil = ?'];
         const params = [rrhh_id, dni, cuil];
-        
+
+        if (fichaCensal) {
+            conditions.push('fichaCensal = ?');
+            params.push(fichaCensal);
+        }
+        if (email) {
+            conditions.push('LOWER(email) = LOWER(?)');
+            params.push(email);
+        }
+
+        let sql = `SELECT id FROM docentes WHERE (${conditions.join(' OR ')}) AND deleted_at IS NULL`;
+
         if (excludeId) {
             sql += " AND id != ?";
             params.push(excludeId);
@@ -37,7 +48,7 @@ class DocenteRepository {
             INSERT INTO docentes
             (rrhh_id, apellido, nombre, fechaNac, dni, cuil, fichaCensal, email, direccion, telefono, fecha_ingreso, estado, created_at)
             VALUES (?,?,?,?,?,?,?,?,?,?,?, 'activo', NOW())
-        `, [rrhh_id, apellido, nombre, fechaNac || null, dni, cuil, fichaCensal || null, email || null, direccion || null, telefono || null, fecha_ingreso || null]);
+        `, [rrhh_id, apellido, nombre, fechaNac, dni, cuil, fichaCensal || null, email, direccion || null, telefono || null, fecha_ingreso || null]);
         return result.insertId;
     }
 
@@ -47,14 +58,31 @@ class DocenteRepository {
             UPDATE docentes SET
             rrhh_id=?, apellido=?, nombre=?, fechaNac=?, dni=?, cuil=?, fichaCensal=?, email=?, direccion=?, telefono=?, fecha_ingreso=?, estado=?, updated_at=NOW()
             WHERE id=? AND deleted_at IS NULL
-        `, [rrhh_id, apellido, nombre, fechaNac || null, dni, cuil, fichaCensal || null, email || null, direccion || null, telefono || null, fecha_ingreso || null, estado || 'activo', id]);
+        `, [rrhh_id, apellido, nombre, fechaNac, dni, cuil, fichaCensal || null, email, direccion || null, telefono || null, fecha_ingreso || null, estado || 'activo', id]);
     }
 
     async delete(id, userId) {
-        await db.query(
-            "UPDATE docentes SET deleted_at=NOW(), deleted_by=?, estado='inactivo' WHERE id=?",
-            [userId, id]
-        );
+        const connection = await db.getConnection();
+        try {
+            await connection.beginTransaction();
+            await connection.query(
+                "UPDATE docentes SET deleted_at=NOW(), deleted_by=?, estado='inactivo' WHERE id=? AND deleted_at IS NULL",
+                [userId, id]
+            );
+            // Desvincular asignaciones activas o en licencia para que los puestos pasen a VACANTE
+            await connection.query(
+                `UPDATE cargo_docente
+                 SET estado='inactivo', fecha_fin=COALESCE(fecha_fin, CURDATE()), updated_at=NOW()
+                 WHERE docente_id=? AND estado IN ('activo', 'licencia') AND deleted_at IS NULL`,
+                [id]
+            );
+            await connection.commit();
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
+        }
     }
 
     async findCargos(docenteId) {

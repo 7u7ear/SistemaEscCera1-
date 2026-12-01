@@ -11,6 +11,7 @@ class CargoRepository {
                     WHERE cd2.cargo_id = c.id 
                       AND cd2.estado = 'activo' 
                       AND cd2.deleted_at IS NULL
+                      AND d.deleted_at IS NULL
                     ORDER BY cd2.fecha_inicio DESC
                     LIMIT 1) AS docente_nombre,
                    -- Si no hay docente activo, obtener el docente en licencia
@@ -20,6 +21,7 @@ class CargoRepository {
                     WHERE cd3.cargo_id = c.id 
                       AND cd3.estado = 'licencia' 
                       AND cd3.deleted_at IS NULL
+                      AND d.deleted_at IS NULL
                     ORDER BY cd3.fecha_inicio DESC
                     LIMIT 1) AS docente_licencia_nombre,
                    -- Situación de revista del docente asignado
@@ -268,7 +270,7 @@ class CargoRepository {
                    l.id AS licencia_id,
                    t.estado AS tramite_estado
             FROM cargo_docente cd
-            JOIN docentes d ON cd.docente_id = d.id
+            JOIN docentes d ON cd.docente_id = d.id AND d.deleted_at IS NULL
             LEFT JOIN licencias l ON d.id = l.docente_id 
                  AND (l.cargo_id IS NULL OR l.cargo_id = cd.cargo_id)
                  AND l.deleted_at IS NULL AND l.fecha_inicio <= CURDATE() 

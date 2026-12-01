@@ -21,8 +21,15 @@ const xssClean = require('./middlewares/xssClean');
 
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 150, // Limit each IP to 150 requests per `window`
-    message: 'Demasiadas peticiones desde esta IP, por favor intente nuevamente en 15 minutos.'
+    max: 1500, // Permite trabajo simultáneo de múltiples PCs en la escuela bajo la misma IP pública
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        error: {
+            message: 'Demasiadas peticiones desde esta IP, por favor intente nuevamente en unos minutos.'
+        }
+    }
 });
 
 app.use(helmet({

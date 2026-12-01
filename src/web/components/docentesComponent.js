@@ -21,15 +21,20 @@ function renderTabla(data) {
 
     let html = `<table class="table table-hover align-middle">
         <thead class="table-light">
-            <tr><th>RRHH ID</th><th>Apellido y Nombre</th><th>DNI</th><th>Email</th><th>Estado</th><th>Acciones</th></tr>
+            <tr><th>RRHH ID</th><th>Apellido y Nombre</th><th>DNI</th><th>Ficha Censal</th><th>Email</th><th>Estado</th><th>Acciones</th></tr>
         </thead>
         <tbody>`;
 
     data.forEach(d => {
+        const fichaHtml = d.fichaCensal
+            ? d.fichaCensal
+            : '<span class="badge bg-warning text-dark">EN TRÁMITE</span>';
+
         html += `<tr>
             <td><span class="badge bg-light text-dark">${d.rrhh_id}</span></td>
             <td><strong>${d.apellido}, ${d.nombre}</strong></td>
             <td>${d.dni}</td>
+            <td>${fichaHtml}</td>
             <td>${d.email ?? '-'}</td>
             <td><span class="badge ${d.estado === 'activo' ? 'bg-success' : 'bg-secondary'}">${d.estado}</span></td>
             <td>
@@ -55,10 +60,28 @@ async function filtrar() {
     renderTabla(filtrados);
 }
 
+function toggleFichaCensalTramite() {
+    const chk = document.getElementById("fichaCensalEnTramite");
+    const input = document.getElementById("fichaCensal");
+    if (!chk || !input) return;
+    if (chk.checked) {
+        input.value = "";
+        input.disabled = true;
+        input.placeholder = "En trámite";
+    } else {
+        input.disabled = false;
+        input.placeholder = "";
+    }
+}
+
 function abrirModal() {
     document.getElementById("modalTitulo").innerText = "Nuevo Docente";
     document.getElementById("docenteId").value = "";
-    document.querySelectorAll("#modalDocente input").forEach(i => i.value = "");
+    document.querySelectorAll("#modalDocente input").forEach(i => {
+        if (i.type === "checkbox") i.checked = false;
+        else i.value = "";
+    });
+    toggleFichaCensalTramite();
     modal.show();
 }
 
@@ -67,16 +90,19 @@ function abrirModalEditar(id) {
     if (!d) return;
     document.getElementById("modalTitulo").innerText = "Editar Docente";
     document.getElementById("docenteId").value = d.id;
-    document.getElementById("rrhh_id").value = d.rrhh_id;
-    document.getElementById("apellido").value = d.apellido;
-    document.getElementById("nombre").value = d.nombre;
+    document.getElementById("rrhh_id").value = d.rrhh_id ?? "";
+    document.getElementById("apellido").value = d.apellido ?? "";
+    document.getElementById("nombre").value = d.nombre ?? "";
     document.getElementById("fechaNac").value = d.fechaNac ? d.fechaNac.split('T')[0] : "";
-    document.getElementById("dni").value = d.dni;
-    document.getElementById("cuil").value = d.cuil;
-    document.getElementById("fichaCensal").value = d.fichaCensal;
-    document.getElementById("email").value = d.email;
-    document.getElementById("direccion").value = d.direccion;
-    document.getElementById("telefono").value = d.telefono;
+    document.getElementById("dni").value = d.dni ?? "";
+    document.getElementById("cuil").value = d.cuil ?? "";
+    document.getElementById("fichaCensal").value = d.fichaCensal ?? "";
+    const chkTramite = document.getElementById("fichaCensalEnTramite");
+    if (chkTramite) chkTramite.checked = !d.fichaCensal;
+    toggleFichaCensalTramite();
+    document.getElementById("email").value = d.email ?? "";
+    document.getElementById("direccion").value = d.direccion ?? "";
+    document.getElementById("telefono").value = d.telefono ?? "";
     document.getElementById("fecha_ingreso").value = d.fecha_ingreso ? d.fecha_ingreso.split('T')[0] : "";
     modal.show();
 }
@@ -86,6 +112,8 @@ async function guardarDocente() {
     if (btnGuardar) btnGuardar.disabled = true;
 
     try {
+        const chkTramite = document.getElementById("fichaCensalEnTramite");
+        const enTramite = chkTramite ? chkTramite.checked : false;
         const data = {
             rrhh_id: document.getElementById("rrhh_id").value,
             apellido: document.getElementById("apellido").value,
@@ -93,7 +121,8 @@ async function guardarDocente() {
             fechaNac: document.getElementById("fechaNac").value,
             dni: document.getElementById("dni").value,
             cuil: document.getElementById("cuil").value,
-            fichaCensal: document.getElementById("fichaCensal").value,
+            fichaCensal: enTramite ? null : document.getElementById("fichaCensal").value,
+            fichaCensalEnTramite: enTramite,
             email: document.getElementById("email").value,
             direccion: document.getElementById("direccion").value,
             telefono: document.getElementById("telefono").value,
@@ -113,7 +142,27 @@ async function guardarDocente() {
 }
 
 async function eliminarDocente(id) {
-    if (!confirm("¿Desea eliminar este docente?")) return;
+    let mensajeConfirmacion = "¿Desea eliminar este docente?";
+    try {
+        const resCargos = await api.get(`/api/v1/docentes/${id}/cargos`);
+        if (resCargos.ok) {
+            const cargos = await resCargos.json();
+            if (Array.isArray(cargos) && cargos.length > 0) {
+                const detalle = cargos
+                    .map(c => `- Puesto ${c.numero_puesto} (${c.tipo_cargo || 'Sin tipo'} - ${c.situacion_revista || ''})`)
+                    .join("\n");
+                mensajeConfirmacion =
+                    `⚠️ Este docente tiene ${cargos.length} puesto(s) asignado(s):\n\n` +
+                    `${detalle}\n\n` +
+                    `Si lo eliminás, quedará desvinculado y esos puestos y horarios en los cursos pasarán a figurar como VACANTE.\n\n` +
+                    `¿Confirmás eliminar este docente?`;
+            }
+        }
+    } catch (_err) {
+        // Si falla la consulta previa de cargos, continúa con confirmación estándar
+    }
+
+    if (!confirm(mensajeConfirmacion)) return;
     const res = await api.delete(`/api/v1/docentes/${id}`);
     if (res.ok) {
         verDocentes();

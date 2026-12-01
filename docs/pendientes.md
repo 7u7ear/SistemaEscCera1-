@@ -7,6 +7,12 @@
 
 ## 🔴 ALTA PRIORIDAD — Próximos Desarrollos
 
+### Ajustes para Producción Online (DonWeb)
+- [x] **Rate Limiter para uso compartido en escuela (`src/api/server.js`)**: Límite de `apiLimiter` subido a `1500` req / 15 min por IP con respuesta JSON estándar (2026-12-01).
+- [x] **Docentes — Ficha Censal "En trámite" y campos obligatorios (`docentes`, `docente.validation.js`, `docentesComponent.js`)**: Migración `database/migrations/2026_12_01_docentes_ficha_censal_nullable.sql` (`fichaCensal` nullable), checkbox "En trámite" con badge `EN TRÁMITE`, y `email` y `fechaNac` obligatorios (2026-12-01).
+- [x] **Docente eliminado en Grilla Horaria y Puestos (`curso.controller.js`, `cargo.model.js`, `docente.model.js`, `docentesComponent.js`)**: Filtro `d.deleted_at IS NULL` para mostrar `VACANTE` + pop-up de confirmación al eliminar docente con puestos activos desvinculando sus asignaciones en transacción (2026-12-01).
+- [ ] **Canjear dominio gratis en DonWeb y activar HTTPS (Certbot + Nginx)** + actualizar `APP_URL` en `.env`.
+
 ### Normalización de Nombres y Texto
 - [x] Normalización a MAYÚSCULAS sin acentos/tildes ni caracteres especiales en nombres de docentes, materias, alumnos y cargos (ej: "Educación Física" → "EDUCACION FISICA"), preservando correos electrónicos intactos en minúsculas (2026-11-15):
   - Función de sanitización/conversión `string.util.js` (`normalizeText`, `normalizeEmail`) integrada en Services (`docente`, `alumno`, `cargo`, `usuario`).
