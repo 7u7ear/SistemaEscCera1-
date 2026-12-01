@@ -119,6 +119,7 @@ function renderTablaUsuarios(data) {
                 <td>
                     <button class="btn btn-sm btn-success fw-bold" onclick="gestionarUsuario(${u.id})">Aprobar / Perfiles</button>
                     <button class="btn btn-sm btn-outline-danger" onclick="cambiarEstadoUsuario(${u.id}, 'rechazado')">Rechazar</button>
+                    <button class="btn btn-sm btn-outline-danger" title="Eliminar Usuario" onclick="eliminarUsuario(${u.id})"><i class="bi bi-trash"></i></button>
                 </td>
             </tr>`;
         });
@@ -142,6 +143,11 @@ function renderTablaUsuarios(data) {
             perfilesBadges = `<span class="badge bg-secondary">Sin Perfil</span>`;
         }
 
+        const esUsuarioActual = typeof usuarioActual !== 'undefined' && usuarioActual && Number(u.id) === Number(usuarioActual.id);
+        const btnEliminar = esUsuarioActual
+            ? ''
+            : `<button class="btn btn-sm btn-outline-danger" title="Eliminar Usuario" onclick="eliminarUsuario(${u.id})"><i class="bi bi-trash"></i></button>`;
+
         html += `<tr>
             <td><span class="badge bg-light text-dark">${u.username}</span></td>
             <td>${u.nombre}</td>
@@ -151,6 +157,7 @@ function renderTablaUsuarios(data) {
                 <div class="btn-group">
                     <button class="btn btn-sm btn-outline-primary" title="Gestionar Perfiles / Estado" onclick="gestionarUsuario(${u.id})"><i class="bi bi-shield-lock"></i></button>
                     <button class="btn btn-sm btn-outline-warning" title="Pausar / Pasar a Pendiente" onclick="cambiarEstadoUsuario(${u.id}, 'pendiente')"><i class="bi bi-pause"></i></button>
+                    ${btnEliminar}
                 </div>
             </td>
         </tr>`;
@@ -231,6 +238,27 @@ async function cambiarEstadoUsuario(id, estado) {
         }
     } catch (err) {
         alert("Error al cambiar estado: " + api.getErrorMessage(err));
+    }
+}
+
+async function eliminarUsuario(id) {
+    const u = usuariosGlobal.find(user => user.id === id);
+    const label = u ? `${u.nombre || u.username} (@${u.username})` : `ID ${id}`;
+    if (!confirm(`¿Estás seguro de eliminar al usuario ${label}?\n\nEsta acción quitará su acceso al sistema.`)) return;
+
+    try {
+        const res = await api.delete(`/api/v1/usuarios/${id}`);
+        if (res.ok) {
+            await verUsuarios();
+            if (typeof window.cargarAlertaUsuariosPendientes === 'function') {
+                window.cargarAlertaUsuariosPendientes();
+            }
+        } else {
+            const err = await res.json();
+            alert("Error al eliminar usuario: " + api.getErrorMessage(err));
+        }
+    } catch (err) {
+        alert("Error al eliminar usuario: " + api.getErrorMessage(err));
     }
 }
 

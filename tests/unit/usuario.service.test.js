@@ -11,6 +11,7 @@ jest.mock('../../src/api/models/usuario.model', () => ({
   create: jest.fn(),
   updateStatus: jest.fn(),
   updatePerfil: jest.fn(),
+  delete: jest.fn(),
   findAdminsWithEmail: jest.fn(),
 }));
 
@@ -51,8 +52,11 @@ describe('UsuarioService.authenticate', () => {
     });
   });
 
-  it('should throw 403 if user is not active', async () => {
-    UsuarioRepository.findByUsername.mockResolvedValue({ username: 'test', estado: 'inactivo', password: 'hash' });
+  it('should throw 403 if user is not active or activo is 0', async () => {
+    UsuarioRepository.findByUsername.mockResolvedValue({ username: 'test', estado: 'inactivo', activo: 1, password: 'hash' });
+    await expect(UsuarioService.authenticate('test', '1234')).rejects.toMatchObject({ status: 403 });
+
+    UsuarioRepository.findByUsername.mockResolvedValue({ username: 'test', estado: 'activo', activo: 0, password: 'hash' });
     await expect(UsuarioService.authenticate('test', '1234')).rejects.toMatchObject({ status: 403 });
   });
 
@@ -137,5 +141,31 @@ describe('UsuarioService email notifications', () => {
 
     await UsuarioService.updateUserStatus(15, 'activo', 2);
     expect(emailService.sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe('UsuarioService.deleteUser', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should reject deleting own user with 400', async () => {
+    await expect(UsuarioService.deleteUser(2, 2)).rejects.toMatchObject({ status: 400 });
+    expect(UsuarioRepository.delete).not.toHaveBeenCalled();
+  });
+
+  it('should throw 404 when user does not exist', async () => {
+    UsuarioRepository.findById.mockResolvedValue(null);
+    await expect(UsuarioService.deleteUser(99, 2)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('should delete user and register audit log', async () => {
+    UsuarioRepository.findById.mockResolvedValue({ id: 8, username: 'prueba', nombre: 'PRUEBA' });
+    UsuarioRepository.delete.mockResolvedValue({ mode: 'hard' });
+
+    const res = await UsuarioService.deleteUser(8, 2);
+
+    expect(res).toEqual({ mode: 'hard' });
+    expect(UsuarioRepository.delete).toHaveBeenCalledWith(8);
   });
 });

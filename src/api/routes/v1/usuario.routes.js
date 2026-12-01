@@ -16,5 +16,6 @@ const permisos = require('../../middlewares/permisos');
 router.patch('/:id/status', auth, permisos('usuarios', 'edicion'), UsuarioController.updateStatus);
 router.patch('/:id/perfil', auth, permisos('usuarios', 'edicion'), UsuarioController.updatePerfil);
 router.post('/admin-create', auth, permisos('usuarios', 'edicion'), UsuarioController.adminCreate);
+router.delete('/:id', auth, permisos('usuarios', 'edicion'), UsuarioController.delete);
 
 module.exports = router;

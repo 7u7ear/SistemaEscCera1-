@@ -32,7 +32,7 @@ class UsuarioService {
             throw new AppError('Usuario no encontrado o contraseña incorrecta', 401);
         }
 
-        if (user.estado !== 'activo') {
+        if (user.activo === 0 || user.estado !== 'activo') {
             throw new AppError('Usuario pendiente de activación o inactivo', 403);
         }
 
@@ -201,6 +201,25 @@ class UsuarioService {
     async updateUserPerfil(id, perfil_id, adminId) {
         const ids = Array.isArray(perfil_id) ? perfil_id : (perfil_id ? [perfil_id] : []);
         return this.updateUserPerfiles(id, ids, adminId);
+    }
+
+    async deleteUser(id, adminId) {
+        if (Number(id) === Number(adminId)) {
+            throw new AppError('No podés eliminar tu propio usuario', 400);
+        }
+
+        const user = await UsuarioRepository.findById(id);
+        if (!user) {
+            throw new AppError('Usuario no encontrado', 404);
+        }
+
+        const result = await UsuarioRepository.delete(id);
+        await AuditoriaService.registrar(adminId, 'DELETE', 'USUARIOS', id, {
+            username: user.username,
+            nombre: user.nombre,
+            tipo_baja: result.mode
+        });
+        return result;
     }
 }
 

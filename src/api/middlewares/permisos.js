@@ -12,6 +12,15 @@ module.exports = (nombreModulo, tipoRequerido) => {
             const user = req.user;
             if (!user) {return res.status(401).json({ error: "No autorizado" });}
 
+            // Verificar que el usuario siga activo en BD
+            const [userRows] = await db.query(
+                "SELECT activo, estado FROM usuarios WHERE id = ?",
+                [user.id]
+            );
+            if (userRows.length === 0 || userRows[0].activo !== 1 || userRows[0].estado !== 'activo') {
+                return res.status(401).json({ error: "Usuario inactivo o eliminado" });
+            }
+
             // 1. Obtener ID del módulo
             const [modulos] = await db.query("SELECT id FROM modulos WHERE nombre = ?", [nombreModulo]);
             if (modulos.length === 0) {return res.status(403).json({ error: "Módulo inexistente" });}

@@ -34,6 +34,7 @@ class UsuarioController {
             if (!userToken) {return res.status(401).json({ error: 'No autorizado' });}
 
             const userFull = await UsuarioService.getUsuarioById(userToken.id);
+            if (!userFull) {return res.status(401).json({ error: 'Usuario inactivo o no encontrado' });}
             res.json(userFull);
         } catch (err) {
             next(err);
@@ -96,6 +97,19 @@ class UsuarioController {
             const perfilIds = parsed.perfil_ids || (parsed.perfil_id ? [parsed.perfil_id] : []);
             await UsuarioService.updateUserPerfiles(id, perfilIds, req.user.id);
             res.json({ message: 'Perfiles de usuario actualizados correctamente', perfil_ids: perfilIds });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async delete(req, res, next) {
+        try {
+            const id = parseInt(req.params.id, 10);
+            if (isNaN(id) || id <= 0) {
+                return res.status(400).json({ error: 'ID de usuario inválido' });
+            }
+            await UsuarioService.deleteUser(id, req.user.id);
+            res.json({ message: 'Usuario eliminado correctamente' });
         } catch (err) {
             next(err);
         }

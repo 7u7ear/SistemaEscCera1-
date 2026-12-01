@@ -12,6 +12,7 @@ class UsuarioRepository {
             LEFT JOIN perfiles p ON u.perfil_id = p.id
             LEFT JOIN usuario_perfil up ON u.id = up.usuario_id
             LEFT JOIN perfiles p_all ON up.perfil_id = p_all.id
+            WHERE u.activo = 1
             GROUP BY u.id, u.username, u.nombre, u.email, u.estado, u.perfil_id, p.nombre, u.created_at
             ORDER BY u.created_at DESC
         `);
@@ -139,10 +140,10 @@ class UsuarioRepository {
 
     async findById(id) {
         const [rows] = await db.query(
-            `SELECT u.id, u.username, u.nombre, u.email, u.estado, u.perfil_id, p.nombre as perfil_nombre, u.created_at 
+            `SELECT u.id, u.username, u.nombre, u.email, u.estado, u.activo, u.perfil_id, p.nombre as perfil_nombre, u.created_at 
              FROM usuarios u
              LEFT JOIN perfiles p ON u.perfil_id = p.id
-             WHERE u.id = ?`,
+             WHERE u.id = ? AND u.activo = 1`,
             [id]
         );
         const user = rows[0];
@@ -205,6 +206,50 @@ class UsuarioRepository {
             "UPDATE usuarios SET password = ? WHERE id = ?",
             [hashedPassword, id]
         );
+    }
+
+    async hasOperationalHistory(userId, connection) {
+        const checks = [
+            ['SELECT 1 FROM auditoria WHERE user_id = ? LIMIT 1', [userId]],
+            ['SELECT 1 FROM alumno_movimientos WHERE usuario_id = ? LIMIT 1', [userId]],
+            ['SELECT 1 FROM tramitaciones WHERE created_by = ? LIMIT 1', [userId]],
+            ['SELECT 1 FROM cargos WHERE deleted_by = ? LIMIT 1', [userId]],
+            ['SELECT 1 FROM docentes WHERE deleted_by = ? LIMIT 1', [userId]]
+        ];
+
+        for (const [sql, params] of checks) {
+            const [rows] = await connection.query(sql, params);
+            if (rows.length > 0) {return true;}
+        }
+        return false;
+    }
+
+    async delete(id) {
+        const connection = await db.getConnection();
+        try {
+            await connection.beginTransaction();
+            await connection.query("DELETE FROM password_resets WHERE usuario_id = ?", [id]);
+            await connection.query("DELETE FROM usuario_modulo WHERE usuario_id = ?", [id]);
+            await connection.query("DELETE FROM usuario_perfil WHERE usuario_id = ?", [id]);
+
+            const keepHistory = await this.hasOperationalHistory(id, connection);
+            if (keepHistory) {
+                await connection.query(
+                    "UPDATE usuarios SET activo = 0, estado = 'rechazado', perfil_id = NULL, perfil = NULL WHERE id = ?",
+                    [id]
+                );
+            } else {
+                await connection.query("DELETE FROM usuarios WHERE id = ?", [id]);
+            }
+
+            await connection.commit();
+            return { mode: keepHistory ? 'soft' : 'hard' };
+        } catch (err) {
+            await connection.rollback();
+            throw err;
+        } finally {
+            connection.release();
+        }
     }
 
     async findAdminsWithEmail() {
