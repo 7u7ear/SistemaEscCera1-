@@ -3,6 +3,13 @@ const UsuarioRepository = require('../models/usuario.model');
 const AppError = require('../../shared/errors/AppError');
 const bcrypt = require('bcrypt');
 const AuditoriaService = require('./auditoria.service');
+const emailService = require('./email.service');
+const logger = require('./logger.service');
+const {
+    generarHtmlUsuarioPendiente,
+    generarHtmlNuevoUsuarioAdmin,
+    generarHtmlEstadoUsuario
+} = require('../templates/usuario_notificacion_template');
 const { normalizeText, normalizeEmail } = require('../utils/string.util');
 
 class UsuarioService {
@@ -52,7 +59,52 @@ class UsuarioService {
         };
 
         const insertId = await UsuarioRepository.create(newUser);
+
+        await this.notificarRegistroPendiente(newUser);
+
         return insertId;
+    }
+
+    async notificarRegistroPendiente(newUser) {
+        try {
+            const appUrl = process.env.APP_URL || 'http://localhost:3000';
+
+            if (newUser.email) {
+                const htmlUser = generarHtmlUsuarioPendiente({
+                    nombre: newUser.nombre,
+                    username: newUser.username
+                });
+                await emailService.sendMail(
+                    newUser.email,
+                    'Registro recibido — Pendiente de aprobación (ECN Nº1 Cerámica)',
+                    htmlUser
+                );
+            }
+
+            const adminEmails = await UsuarioRepository.findAdminsWithEmail();
+            const destinatariosAdmin = [...new Set([
+                ...(Array.isArray(adminEmails) ? adminEmails : []),
+                ...(process.env.SECRETARIA_EMAIL ? [process.env.SECRETARIA_EMAIL] : [])
+            ].filter(Boolean))];
+
+            if (destinatariosAdmin.length > 0) {
+                const htmlAdmin = generarHtmlNuevoUsuarioAdmin({
+                    nombre: newUser.nombre,
+                    username: newUser.username,
+                    email: newUser.email,
+                    appUrl
+                });
+                for (const adminEmail of destinatariosAdmin) {
+                    await emailService.sendMail(
+                        adminEmail,
+                        `[Nuevo Usuario Pendiente] ${newUser.nombre} (@${newUser.username})`,
+                        htmlAdmin
+                    );
+                }
+            }
+        } catch (err) {
+            logger.error('Error al enviar notificaciones de registro pendiente:', err);
+        }
     }
 
     async adminCreateUser(data, adminId) {
@@ -96,6 +148,30 @@ class UsuarioService {
 
         await UsuarioRepository.updateStatus(id, estado);
         await AuditoriaService.registrar(adminId, 'UPDATE_STATUS', 'USUARIOS', id, { estado_anterior: user.estado, nuevo_estado: estado });
+
+        if (user.estado !== estado && user.email && ['activo', 'rechazado', 'inactivo'].includes(estado)) {
+            await this.notificarCambioEstadoUsuario(user, estado);
+        }
+    }
+
+    async notificarCambioEstadoUsuario(user, estado) {
+        try {
+            const appUrl = process.env.APP_URL || 'http://localhost:3000';
+            const asunto = estado === 'activo'
+                ? 'Cuenta aprobada — Sistema ECN Nº1 Cerámica'
+                : 'Actualización de estado de cuenta — ECN Nº1 Cerámica';
+
+            const html = generarHtmlEstadoUsuario({
+                nombre: user.nombre,
+                username: user.username,
+                estado,
+                appUrl
+            });
+
+            await emailService.sendMail(user.email, asunto, html);
+        } catch (err) {
+            logger.error('Error al enviar notificación de cambio de estado de usuario:', err);
+        }
     }
 
     async updateUserPerfiles(id, perfilIds, adminId) {

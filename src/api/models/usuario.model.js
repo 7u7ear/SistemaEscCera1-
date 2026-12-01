@@ -206,6 +206,22 @@ class UsuarioRepository {
             [hashedPassword, id]
         );
     }
+
+    async findAdminsWithEmail() {
+        const [rows] = await db.query(`
+            SELECT DISTINCT u.email
+            FROM usuarios u
+            LEFT JOIN perfiles p ON u.perfil_id = p.id
+            LEFT JOIN usuario_perfil up ON u.id = up.usuario_id
+            LEFT JOIN perfiles p_all ON up.perfil_id = p_all.id
+            WHERE u.estado = 'activo'
+              AND u.activo = 1
+              AND u.email IS NOT NULL
+              AND TRIM(u.email) != ''
+              AND (UPPER(p.nombre) LIKE '%ADMIN%' OR UPPER(p_all.nombre) LIKE '%ADMIN%')
+        `);
+        return rows.map(r => r.email.trim());
+    }
 }
 
 module.exports = new UsuarioRepository();

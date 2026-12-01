@@ -1,6 +1,6 @@
 # Tareas Pendientes — Sistema Escolar CERA 1
 
-> Última actualización: 2026-11-15
+> Última actualización: 2026-12-01
 > Este documento es la fuente de verdad del estado del proyecto. Leerlo al inicio de cada sesión.
 
 ---
@@ -137,5 +137,12 @@
 - [x] **Corrección de Licencias Expiradas en Planilla de Firmas** (2026-10-27):
   - Filtro estricto por rango de fechas en `getPersonalLicencia` (`l.id IS NOT NULL OR ds.id IS NOT NULL`) para evitar que licencias vencidas aparezcan como ausentes indefinidas
   - Corrección en modal de licencias: checkbox de cambio de estado a 'Licencia' desmarcado por defecto para no desactivar puestos en licencias de corta duración
+- [x] **Notificaciones por Email en Registro y Aprobación de Usuarios** (2026-12-01):
+  - Plantillas HTML en `src/api/templates/usuario_notificacion_template.js`
+  - Mail automático al usuario al registrarse (*Pendiente de aprobación*) y aviso a administradores activos con correo configurado
+  - Mail automático al usuario cuando su cuenta es aprobada, rechazada o desactivada (`updateUserStatus`)
+- [x] **Auto-refresco de Usuarios Pendientes en Dashboard y Sidebar** (2026-12-01):
+  - Polling automático cada 30s (con pestaña activa) y al volver a la pestaña en `inicioComponent.js`
+  - Globito indicador en el menú lateral (`#badgeUsuariosPendientesSidebar`) sincronizado al aprobar o rechazar usuarios
 
 
