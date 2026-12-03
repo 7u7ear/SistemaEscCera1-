@@ -1552,7 +1552,6 @@ function renderTablaMailsDocentes(docentes) {
                     <th>Docente</th>
                     <th>Rol Institucional</th>
                     <th>Materias / Áreas</th>
-                    <th>Teléfono</th>
                     <th>Correo Electrónico</th>
                     <th style="width: 100px;" class="text-center">Estado</th>
                     <th style="width: 60px;" class="text-center">Acción</th>
@@ -1580,7 +1579,6 @@ function renderTablaMailsDocentes(docentes) {
                 <td class="fw-bold text-dark">${d.nombre_completo}</td>
                 <td><span class="badge bg-primary bg-opacity-75">${d.rol}</span></td>
                 <td class="small text-secondary">${d.materias || '-'}</td>
-                <td class="small">${d.telefono ? `<i class="bi bi-telephone me-1"></i>${d.telefono}` : '-'}</td>
                 <td>${emailText}</td>
                 <td class="text-center">${estadoBadge}</td>
                 <td class="text-center">${copyBtn}</td>
@@ -1715,9 +1713,9 @@ function descargarMails(tipo, formato) {
                 csvContent += `"${t.apellido || ''}","${t.nombre || ''}","${t.parentesco || ''}","${t.alumno_nombre_completo || ''}","${t.telefono || ''}","${t.email || ''}","${t.has_email ? 'SI' : 'NO'}"\n`;
             });
         } else if (tipo === 'docentes') {
-            csvContent += "Docente,Rol,Materias,Telefono,Email,Tiene_Email\n";
+            csvContent += "Docente,Rol,Materias,Email,Tiene_Email\n";
             items.forEach(d => {
-                csvContent += `"${d.nombre_completo || ''}","${d.rol || ''}","${d.materias || ''}","${d.telefono || ''}","${d.email || ''}","${d.has_email ? 'SI' : 'NO'}"\n`;
+                csvContent += `"${d.nombre_completo || ''}","${d.rol || ''}","${d.materias || ''}","${d.email || ''}","${d.has_email ? 'SI' : 'NO'}"\n`;
             });
         }
 
