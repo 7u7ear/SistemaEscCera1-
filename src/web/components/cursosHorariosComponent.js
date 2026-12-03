@@ -26,6 +26,14 @@ function fmtAnio(val) {
 
 async function verCursosHorarios() {
     const container = document.getElementById("seccion-cursos_horarios");
+    const anioActual = new Date().getFullYear();
+    const aniosDisponibles = [];
+    for (let y = anioActual + 2; y >= 2024; y--) {
+        aniosDisponibles.push(y);
+    }
+    const opcionesAnioLectivo = aniosDisponibles
+        .map(y => `<option value="${y}" ${y === anioActual ? 'selected' : ''}>${y}</option>`)
+        .join('');
     const puedeCrearCurso = typeof tienePermisoModulo !== "function" || tienePermisoModulo("cargos", "edicion");
     const btnNuevoCursoHtml = puedeCrearCurso
         ? `<button type="button" class="btn btn-sm btn-primary fw-bold" id="btnNuevoCurso" onclick="abrirModalNuevoCurso()" title="Crear nuevo curso"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>`
@@ -98,9 +106,7 @@ async function verCursosHorarios() {
                                 <div class="col-auto d-flex align-items-center gap-2">
                                     <label class="col-form-label fw-bold text-muted small mb-0">Año Lectivo:</label>
                                     <select class="form-select form-select-sm fw-bold text-dark" id="selectAnioLectivoCurso" onchange="onCambioAnioLectivoCurso()">
-                                        <option value="2026">2026</option>
-                                        <option value="2025">2025</option>
-                                        <option value="2024">2024</option>
+                                        ${opcionesAnioLectivo}
                                     </select>
                                 </div>
                                 <div class="col-auto d-flex gap-2">

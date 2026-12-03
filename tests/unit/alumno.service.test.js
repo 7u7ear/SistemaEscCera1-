@@ -45,4 +45,46 @@ describe('AlumnoService', () => {
       expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'DELETE', 'ALUMNOS', 10, { dni: '42000111' });
     });
   });
+
+  describe('matricularAlumno', () => {
+    it('debe permitir matricular en un ciclo futuro (ej. 2027) y auditar', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn()
+          .mockResolvedValueOnce([[]])
+          .mockResolvedValueOnce([{ insertId: 55 }])
+          .mockResolvedValueOnce([[{ nombre: '2º1º' }]])
+          .mockResolvedValueOnce([{ affectedRows: 1 }]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      const id = await AlumnoService.matricularAlumno({ alumno_id: 3, curso_id: 5, anio_lectivo: 2027 }, 2);
+
+      expect(id).toBe(55);
+      expect(mockConn.commit).toHaveBeenCalled();
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'MATRICULAR', 'ALUMNOS', 3, {
+        curso_id: 5,
+        anio_lectivo: 2027
+      });
+    });
+
+    it('debe lanzar error 400 si el alumno ya está matriculado en ese ciclo lectivo', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn().mockResolvedValueOnce([[{ id: 1 }]]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      await expect(
+        AlumnoService.matricularAlumno({ alumno_id: 3, curso_id: 5, anio_lectivo: 2027 }, 2)
+      ).rejects.toMatchObject({ status: 400 });
+      expect(mockConn.rollback).toHaveBeenCalled();
+    });
+  });
 });

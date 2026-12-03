@@ -3,6 +3,8 @@
 // ============================
 
 let alumnoDataActivo = null;
+let trasladarAlumnoData = null;
+let trasladarCursosCache = [];
 
 // Sanitiza año/división: extrae número base y normaliza ordinal (ej: 1, 1º, 1┬║, 1º⊥, 1º° -> 1º)
 function fmtOrdinal(val) {
@@ -412,6 +414,7 @@ function renderFichaLayout(a) {
                 <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-person-badge"></i> Ficha Escolar: ${a.apellido}, ${a.nombre}</h3>
             </div>
             <div class="btn-group">
+                <button class="btn btn-success" onclick="abrirModalMatricular(${a.id})"><i class="bi bi-mortarboard-fill"></i> Matricular</button>
                 <button class="btn btn-primary" onclick="abrirModalTrasladar(${a.id})"><i class="bi bi-arrow-left-right"></i> Pase de Curso</button>
                 <button class="btn btn-outline-primary fw-bold" onclick="verBitacoraAlumno(${a.id})"><i class="bi bi-clock-history"></i> Historial de Movimientos</button>
             </div>
@@ -508,18 +511,59 @@ function formatCursoCompleto(c) {
 }
 
 // --- MATRICULACIÓN / INSCRIPCIONES ---
+function seleccionarCicloRapido(anio) {
+    const input = document.getElementById("matricularCiclo");
+    if (input) input.value = anio;
+    document.querySelectorAll("#matricularCicloRapido button").forEach(btn => {
+        const esActivo = parseInt(btn.dataset.anio, 10) === parseInt(anio, 10);
+        btn.classList.toggle("btn-primary", esActivo);
+        btn.classList.toggle("btn-outline-primary", !esActivo);
+    });
+}
+window.seleccionarCicloRapido = seleccionarCicloRapido;
+
 async function abrirModalMatricular(id) {
     const res = await api.get(`/api/v1/alumnos/${id}`);
     if (!res.ok) return alert("Error al buscar alumno");
     const a = await res.json();
 
+    const anioActual = new Date().getFullYear();
+    const aniosInscripto = new Set((a.inscripciones || []).map(i => Number(i.anio_lectivo)));
+    const cicloSugerido = (aniosInscripto.has(anioActual) && !aniosInscripto.has(anioActual + 1))
+        ? anioActual + 1
+        : anioActual;
+
     document.getElementById("matricularAlumnoId").value = a.id;
     document.getElementById("matricularAlumnoNombre").innerText = `${a.apellido}, ${a.nombre}`;
-    document.getElementById("matricularCiclo").value = new Date().getFullYear();
+    document.getElementById("matricularCiclo").value = cicloSugerido;
     document.getElementById("matricularCursoId").value = "";
     document.getElementById("cursoSeleccionadoMatricular").innerHTML = `
         <i class="bi bi-arrow-left-circle display-5 mb-2 d-block"></i>
         <p class="small">Seleccione un curso del menú</p>`;
+
+    const rapidoDiv = document.getElementById("matricularCicloRapido");
+    if (rapidoDiv) {
+        const ciclos = [anioActual, anioActual + 1, anioActual + 2];
+        rapidoDiv.innerHTML = ciclos.map(c => {
+            const yaInscripto = aniosInscripto.has(c);
+            const btnClass = c === cicloSugerido ? 'btn-primary' : 'btn-outline-primary';
+            return `<button type="button" data-anio="${c}" class="btn btn-sm ${btnClass} fw-semibold" onclick="seleccionarCicloRapido(${c})">
+                ${c}${yaInscripto ? ' (inscripto)' : ''}
+            </button>`;
+        }).join('');
+    }
+
+    const infoDiv = document.getElementById("matricularInfoAlumno");
+    if (infoDiv) {
+        const previasPendientes = (a.materias_adeudadas || []).filter(m => m.estado === 'pendiente').length;
+        const ciclosStr = aniosInscripto.size > 0
+            ? `Inscripciones actuales: <strong>${Array.from(aniosInscripto).sort().join(', ')}</strong>`
+            : 'Sin inscripciones registradas';
+        const previasBadge = previasPendientes === 0
+            ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-2"><i class="bi bi-check-circle me-1"></i>Sin materias adeudadas</span>`
+            : `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-2"><i class="bi bi-exclamation-triangle me-1"></i>Adeuda ${previasPendientes} materia(s) pendiente(s)</span>`;
+        infoDiv.innerHTML = `<div class="bg-light border rounded px-3 py-2">${ciclosStr} ${previasBadge}</div>`;
+    }
 
     // Cargar cursos y construir acordeón
     const resCursos = await api.get("/api/v1/cursos");
@@ -664,7 +708,12 @@ async function guardarMatriculacion() {
         const res = await api.post("/api/v1/alumnos/matricular", data);
         if (res.ok) {
             modalMatricular.hide();
-            verAlumnos();
+            const fichaEl = document.getElementById("fichaAlumnoContainer");
+            if (fichaEl && fichaEl.style.display === "block") {
+                verFichaAlumno(data.alumno_id);
+            } else {
+                verAlumnos();
+            }
         } else {
             const err = await res.json();
             alert(`Error: ${api.getErrorMessage(err)}`);
@@ -690,36 +739,52 @@ async function confirmarDesinscripcion(alumnoId, cursoId, anioLectivo) {
 }
 
 // --- TRASLADOS / PASES ---
+function actualizarOrigenTraslado() {
+    if (!trasladarAlumnoData) return;
+    const cicloSel = parseInt(document.getElementById("trasladarCiclo").value, 10);
+    const inscripCiclo = (trasladarAlumnoData.inscripciones || []).find(i => Number(i.anio_lectivo) === cicloSel);
+
+    if (inscripCiclo) {
+        document.getElementById("trasladarCursoOrigenId").value = inscripCiclo.curso_id;
+        document.getElementById("trasladarCursoOrigenDisplay").value = formatCursoCompleto(inscripCiclo);
+    } else {
+        document.getElementById("trasladarCursoOrigenId").value = "";
+        document.getElementById("trasladarCursoOrigenDisplay").value = `No Inscripto en Ciclo ${cicloSel}`;
+    }
+
+    let options = '<option value="">-- Seleccione Curso Destino --</option>';
+    trasladarCursosCache.forEach(c => {
+        if (!inscripCiclo || c.id !== inscripCiclo.curso_id) {
+            options += `<option value="${c.id}">${formatCursoCompleto(c)}</option>`;
+        }
+    });
+    document.getElementById("trasladarCursoDestinoId").innerHTML = options;
+}
+window.actualizarOrigenTraslado = actualizarOrigenTraslado;
+
 async function abrirModalTrasladar(id) {
     const res = await api.get(`/api/v1/alumnos/${id}`);
     if (!res.ok) return alert("Error");
     const a = await res.json();
 
+    const resCursos = await api.get("/api/v1/cursos");
+    const cursos = resCursos.ok ? await resCursos.json() : [];
+
+    trasladarAlumnoData = a;
+    trasladarCursosCache = cursos;
+
     document.getElementById("trasladarAlumnoId").value = a.id;
     document.getElementById("trasladarAlumnoNombre").innerText = `${a.apellido}, ${a.nombre}`;
-    document.getElementById("trasladarCiclo").value = new Date().getFullYear();
 
-    // Determinar curso origen de este año
-    const inscripActual = a.inscripciones.find(i => i.anio_lectivo === new Date().getFullYear());
-    if (inscripActual) {
-        document.getElementById("trasladarCursoOrigenId").value = inscripActual.curso_id;
-        document.getElementById("trasladarCursoOrigenDisplay").value = formatCursoCompleto(inscripActual);
-    } else {
-        document.getElementById("trasladarCursoOrigenId").value = "";
-        document.getElementById("trasladarCursoOrigenDisplay").value = "No Inscripto en Ciclo Actual";
+    const anioActual = new Date().getFullYear();
+    const cicloSelect = document.getElementById("trasladarCiclo");
+    let optsCiclo = '';
+    for (let y = anioActual + 2; y >= 2024; y--) {
+        optsCiclo += `<option value="${y}" ${y === anioActual ? 'selected' : ''}>${y}</option>`;
     }
+    cicloSelect.innerHTML = optsCiclo;
 
-    // Cargar select de cursos
-    const resCursos = await api.get("/api/v1/cursos");
-    const cursos = await resCursos.json();
-    let options = '<option value="">-- Seleccione Curso Destino --</option>';
-    cursos.forEach(c => {
-        if (!inscripActual || c.id !== inscripActual.curso_id) {
-            options += `<option value="${c.id}">${formatCursoCompleto(c)}</option>`;
-        }
-    });
-    document.getElementById("trasladarCursoDestinoId").innerHTML = options;
-
+    actualizarOrigenTraslado();
     modalTrasladar.show();
 }
 

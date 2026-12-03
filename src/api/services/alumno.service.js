@@ -11,7 +11,8 @@ class AlumnoService {
                        c.anio, '°', COALESCE(c.division, ''),
                        IF(c.especialidad IS NOT NULL AND c.especialidad != '', CONCAT(' ', c.especialidad), ''),
                        IF(c.modalidad IS NOT NULL AND c.modalidad != '', CONCAT(' - ', c.modalidad), ''),
-                       IF(c.turno IS NOT NULL AND c.turno != '', CONCAT(' (', UPPER(c.turno), ')'), '')
+                       IF(c.turno IS NOT NULL AND c.turno != '', CONCAT(' (', UPPER(c.turno), ')'), ''),
+                       CONCAT(' [', i.anio_lectivo, ']')
                     )
                     FROM inscripciones i
                     JOIN cursos c ON i.curso_id = c.id
