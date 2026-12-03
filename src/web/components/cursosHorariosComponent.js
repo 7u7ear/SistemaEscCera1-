@@ -26,12 +26,20 @@ function fmtAnio(val) {
 
 async function verCursosHorarios() {
     const container = document.getElementById("seccion-cursos_horarios");
+    const puedeCrearCurso = typeof tienePermisoModulo !== "function" || tienePermisoModulo("cargos", "edicion");
+    const btnNuevoCursoHtml = puedeCrearCurso
+        ? `<button type="button" class="btn btn-sm btn-primary fw-bold" id="btnNuevoCurso" onclick="abrirModalNuevoCurso()" title="Crear nuevo curso"><i class="bi bi-plus-lg me-1"></i>Nuevo</button>`
+        : "";
+
     container.innerHTML = `
         <div class="row g-4">
             <!-- Columna Izquierda: Listado de Cursos -->
             <div class="col-md-3 no-print">
                 <div class="card p-3 shadow-sm border-0 h-100 bg-white">
-                    <h5 class="fw-bold mb-3 text-primary"><i class="bi bi-folder-fill"></i> Cursos</h5>
+                    <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+                        <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-folder-fill"></i> Cursos</h5>
+                        ${btnNuevoCursoHtml}
+                    </div>
                     <div class="list-group list-group-flush" id="listaCursosSidebar" style="max-height: 70vh; overflow-y: auto;">
                         <div class="text-center p-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>
                     </div>
@@ -526,10 +534,89 @@ function lanzarImpresionConRetardo(tipo) {
     }, 150);
 }
 
+function onCambioModalidadNuevoCurso() {
+    const mod = document.getElementById("nuevoCursoModalidad").value;
+    const turnoSel = document.getElementById("nuevoCursoTurno");
+    const lblEsp = document.getElementById("lblNuevoCursoEspecialidad");
+
+    if (mod === "B.E.C") {
+        turnoSel.value = "COMPLETO";
+    } else if (mod === "T.C.A" && turnoSel.value === "COMPLETO") {
+        turnoSel.value = "MAÑANA";
+    } else if (mod === "AUX" && turnoSel.value === "COMPLETO") {
+        turnoSel.value = "TARDE";
+    }
+
+    if (lblEsp) {
+        lblEsp.innerText = mod === "AUX" ? "Especialidad *" : "Especialidad (opcional)";
+    }
+}
+
+function abrirModalNuevoCurso() {
+    document.getElementById("nuevoCursoModalidad").value = "B.E.C";
+    document.getElementById("nuevoCursoAnio").value = "1º";
+    document.getElementById("nuevoCursoDivision").value = "";
+    document.getElementById("nuevoCursoEspecialidad").value = "";
+
+    const datalist = document.getElementById("listaEspecialidadesCurso");
+    if (datalist && Array.isArray(cursosListGlobal)) {
+        const especialidades = Array.from(
+            new Set(cursosListGlobal.map(c => (c.especialidad || "").trim()).filter(Boolean))
+        ).sort();
+        datalist.innerHTML = especialidades.map(e => `<option value="${e}">`).join("");
+    }
+
+    onCambioModalidadNuevoCurso();
+    const modalEl = document.getElementById("modalNuevoCurso");
+    if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+async function guardarNuevoCurso() {
+    const btn = document.getElementById("btnGuardarNuevoCurso");
+    if (btn) btn.disabled = true;
+
+    try {
+        const payload = {
+            modalidad: document.getElementById("nuevoCursoModalidad").value,
+            turno: document.getElementById("nuevoCursoTurno").value,
+            anio: document.getElementById("nuevoCursoAnio").value,
+            division: document.getElementById("nuevoCursoDivision").value,
+            especialidad: document.getElementById("nuevoCursoEspecialidad").value.trim()
+        };
+
+        const res = await api.post("/api/v1/cursos", payload);
+        if (!res.ok) {
+            const err = await res.json();
+            alert("Error al crear curso: " + api.getErrorMessage(err));
+            return;
+        }
+
+        const data = await res.json();
+        const modalEl = document.getElementById("modalNuevoCurso");
+        if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+
+        await cargarCursosList();
+        if (data && data.curso && data.curso.id) {
+            seleccionarCurso(data.curso.id);
+        }
+    } catch (err) {
+        alert("Error al crear curso: " + api.getErrorMessage(err));
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+window.abrirModalNuevoCurso = abrirModalNuevoCurso;
+window.onCambioModalidadNuevoCurso = onCambioModalidadNuevoCurso;
+window.guardarNuevoCurso = guardarNuevoCurso;
+
 async function cargarCursosList() {
     const res = await api.get("/api/v1/cursos");
     if (!res.ok) return;
     cursosListGlobal = await res.json();
+    if (typeof cursosGlobal !== "undefined") {
+        cursosGlobal = cursosListGlobal;
+    }
 
     const sidebar = document.getElementById("listaCursosSidebar");
     if (cursosListGlobal.length === 0) {

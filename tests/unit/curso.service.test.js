@@ -4,6 +4,8 @@
 
 jest.mock('../../src/api/models/curso.model', () => ({
   findById: jest.fn(),
+  findDuplicate: jest.fn(),
+  create: jest.fn(),
   getDocentesMateriasByCurso: jest.fn(),
   getPreceptoresByCurso: jest.fn()
 }));
@@ -13,10 +15,71 @@ jest.mock('../../src/api/services/auditoria.service', () => ({
 }));
 
 const CursoRepository = require('../../src/api/models/curso.model');
+const AuditoriaService = require('../../src/api/services/auditoria.service');
 const CursoService = require('../../src/api/services/curso.service');
 
 describe('CursoService', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  describe('createCurso', () => {
+    it('debe normalizar año/división/especialidad, crear el curso y registrar auditoría', async () => {
+      CursoRepository.findDuplicate.mockResolvedValue(null);
+      const createdCurso = {
+        id: 41,
+        anio: '3º',
+        division: '',
+        modalidad: 'AUX',
+        especialidad: 'DECORACION',
+        turno: 'TARDE'
+      };
+      CursoRepository.create.mockResolvedValue(createdCurso);
+
+      const res = await CursoService.createCurso({
+        anio: '3',
+        division: '',
+        modalidad: 'aux',
+        especialidad: 'Decoración',
+        turno: 'tarde'
+      }, 2);
+
+      expect(CursoRepository.create).toHaveBeenCalledWith({
+        anio: '3º',
+        division: '',
+        modalidad: 'AUX',
+        especialidad: 'DECORACION',
+        turno: 'TARDE'
+      });
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'CREATE', 'CURSOS', 41, {
+        anio: '3º',
+        division: '',
+        modalidad: 'AUX',
+        especialidad: 'DECORACION',
+        turno: 'TARDE'
+      });
+      expect(res).toEqual(createdCurso);
+    });
+
+    it('debe lanzar error 400 si el curso ya existe', async () => {
+      CursoRepository.findDuplicate.mockResolvedValue({ id: 1 });
+      await expect(CursoService.createCurso({
+        anio: '1º',
+        division: '1º',
+        modalidad: 'B.E.C',
+        especialidad: '',
+        turno: 'COMPLETO'
+      }, 2)).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('debe exigir especialidad si la modalidad es AUX', async () => {
+      await expect(CursoService.createCurso({
+        anio: '1º',
+        division: '',
+        modalidad: 'AUX',
+        especialidad: '  ',
+        turno: 'TARDE'
+      }, 2)).rejects.toMatchObject({ status: 400 });
+    });
+  });
 
   describe('getDocentesDelCurso', () => {
     it('debe agrupar por materia y cargo priorizando el primer registro y marcar docentes en licencia', async () => {

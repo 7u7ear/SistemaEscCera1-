@@ -1,11 +1,23 @@
 const CursoService = require('../services/curso.service');
 const db = require('../../../config/database');
+const { createCursoSchema } = require('../validations/curso.validation');
 
 class CursoController {
     async getAll(req, res, next) {
         try {
             const cursos = await CursoService.getAllCursos();
             res.json(cursos);
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async create(req, res, next) {
+        try {
+            const validated = createCursoSchema.parse(req.body);
+            const userId = req.user ? req.user.id : null;
+            const curso = await CursoService.createCurso(validated, userId);
+            res.status(201).json({ message: 'Curso creado correctamente', curso });
         } catch (err) {
             next(err);
         }

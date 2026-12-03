@@ -2,13 +2,37 @@ const db = require('../../../config/database');
 
 class CursoRepository {
     async findAll() {
-        const [rows] = await db.query("SELECT * FROM cursos ORDER BY anio, division ASC");
+        const [rows] = await db.query("SELECT * FROM cursos WHERE deleted_at IS NULL ORDER BY anio, division ASC");
         return rows;
     }
 
     async findById(id) {
-        const [rows] = await db.query("SELECT * FROM cursos WHERE id = ?", [id]);
+        const [rows] = await db.query("SELECT * FROM cursos WHERE id = ? AND deleted_at IS NULL", [id]);
         return rows[0] || null;
+    }
+
+    async findDuplicate({ anio, division, turno, modalidad, especialidad }) {
+        const [rows] = await db.query(
+            `SELECT id FROM cursos
+             WHERE anio = ?
+               AND COALESCE(division, '') = ?
+               AND turno = ?
+               AND modalidad = ?
+               AND especialidad = ?
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [anio, division || '', turno, modalidad, especialidad || '']
+        );
+        return rows[0] || null;
+    }
+
+    async create({ anio, division, modalidad, especialidad, turno }) {
+        const [result] = await db.query(
+            `INSERT INTO cursos (anio, division, modalidad, especialidad, turno, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, NOW(), NOW())`,
+            [anio, division || '', modalidad, especialidad || '', turno]
+        );
+        return this.findById(result.insertId);
     }
 
     async getPreceptoresByCurso(curso_id, anio_lectivo) {

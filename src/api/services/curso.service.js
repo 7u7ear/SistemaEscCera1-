@@ -1,10 +1,56 @@
 const CursoRepository = require('../models/curso.model');
 const AppError = require('../../shared/errors/AppError');
 const AuditoriaService = require('./auditoria.service');
+const { normalizeText } = require('../utils/string.util');
+
+function formatCourseOrdinal(value, allowEmpty = false) {
+    if (value === undefined || value === null) {
+        return allowEmpty ? '' : null;
+    }
+    const clean = String(value).trim();
+    if (!clean) {
+        return allowEmpty ? '' : null;
+    }
+    const digitMatch = clean.match(/\d+/);
+    if (digitMatch) {
+        return `${digitMatch[0].slice(0, 1)}º`;
+    }
+    return normalizeText(clean).slice(0, 2);
+}
 
 class CursoService {
     async getAllCursos() {
         return CursoRepository.findAll();
+    }
+
+    async createCurso(data, userId) {
+        const anio = formatCourseOrdinal(data.anio, false);
+        if (!anio) {
+            throw new AppError('El año del curso es obligatorio', 400);
+        }
+
+        const division = formatCourseOrdinal(data.division, true);
+        const modalidad = String(data.modalidad || '').trim().toUpperCase();
+        const turno = String(data.turno || '').trim().toUpperCase();
+        const especialidad = normalizeText(data.especialidad || '');
+
+        if (modalidad === 'AUX' && !especialidad) {
+            throw new AppError('La especialidad es obligatoria para la modalidad AUX', 400);
+        }
+
+        const payload = { anio, division, modalidad, especialidad, turno };
+        const existing = await CursoRepository.findDuplicate(payload);
+        if (existing) {
+            throw new AppError('Ya existe un curso con el mismo año, división, modalidad, especialidad y turno', 400);
+        }
+
+        const curso = await CursoRepository.create(payload);
+
+        if (userId) {
+            await AuditoriaService.registrar(userId, 'CREATE', 'CURSOS', curso.id, payload);
+        }
+
+        return curso;
     }
 
     async getCursoById(id) {
