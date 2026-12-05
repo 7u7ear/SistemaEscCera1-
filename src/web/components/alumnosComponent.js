@@ -6,6 +6,17 @@ let alumnoDataActivo = null;
 let trasladarAlumnoData = null;
 let trasladarCursosCache = [];
 
+function formatFechaDisplay(val) {
+    if (!val) return '-';
+    const soloFecha = String(val).split('T')[0];
+    const partes = soloFecha.split('-');
+    if (partes.length === 3 && partes[0].length === 4) {
+        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+    const parsed = new Date(val);
+    return isNaN(parsed.getTime()) ? '-' : parsed.toLocaleDateString();
+}
+
 // Sanitiza año/división: extrae número base y normaliza ordinal (ej: 1, 1º, 1┬║, 1º⊥, 1º° -> 1º)
 function fmtOrdinal(val) {
     if (!val && val !== 0) return '';
@@ -247,7 +258,12 @@ async function guardarAlumno() {
 
         if (res.ok) {
             modalAlumno.hide();
-            verAlumnos();
+            const fichaEl = document.getElementById("fichaAlumnoContainer");
+            if (id && fichaEl && fichaEl.style.display === "block") {
+                verFichaAlumno(id);
+            } else {
+                verAlumnos();
+            }
         } else {
             const err = await res.json();
             alert(`Error: ${api.getErrorMessage(err)}`);
@@ -293,7 +309,7 @@ function volverAListadoAlumnos() {
 
 function renderFichaLayout(a) {
     const container = document.getElementById("fichaAlumnoContainer");
-    const nacimiento = new Date(a.fecha_nacimiento + 'T00:00:00').toLocaleDateString();
+    const nacimiento = formatFechaDisplay(a.fecha_nacimiento);
 
     let familiaresHtml = '';
     if (a.familiares.length === 0) {
@@ -363,7 +379,7 @@ function renderFichaLayout(a) {
             if (ma.ultima_nota !== null && ma.ultima_nota !== undefined) {
                 const notaNum = parseFloat(ma.ultima_nota);
                 const notaColor = notaNum >= 6 ? 'bg-success' : 'bg-danger';
-                const fechaTxt = ma.ultima_fecha_examen ? new Date(ma.ultima_fecha_examen).toLocaleDateString() : '';
+                const fechaTxt = ma.ultima_fecha_examen ? formatFechaDisplay(ma.ultima_fecha_examen) : '';
                 califHtml = `
                     <div>
                         <span class="badge ${notaColor}">Nota: ${notaNum}</span>
@@ -413,7 +429,8 @@ function renderFichaLayout(a) {
                 </button>
                 <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-person-badge"></i> Ficha Escolar: ${a.apellido}, ${a.nombre}</h3>
             </div>
-            <div class="btn-group">
+            <div class="btn-group flex-wrap">
+                <button class="btn btn-warning fw-semibold" onclick="abrirModalEditarAlumno(${a.id})"><i class="bi bi-pencil-square"></i> Editar Datos</button>
                 <button class="btn btn-success" onclick="abrirModalMatricular(${a.id})"><i class="bi bi-mortarboard-fill"></i> Matricular</button>
                 <button class="btn btn-primary" onclick="abrirModalTrasladar(${a.id})"><i class="bi bi-arrow-left-right"></i> Pase de Curso</button>
                 <button class="btn btn-outline-primary fw-bold" onclick="verBitacoraAlumno(${a.id})"><i class="bi bi-clock-history"></i> Historial de Movimientos</button>
