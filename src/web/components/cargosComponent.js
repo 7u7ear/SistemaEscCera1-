@@ -285,16 +285,22 @@ function limpiarFormMateria() {
     document.getElementById("selectTipoHora").value = "";
 }
 
+function buscarMateriaPorNombre(nombre) {
+    const val = (nombre || '').trim().toUpperCase();
+    if (!val) return null;
+    return materiasGlobal.find(m => (m.nombre || '').trim().toUpperCase() === val) || null;
+}
+
 function poblarDatalistMaterias() {
     const datalist = document.getElementById("listaMateriasDatalist");
     if (!datalist) return;
     datalist.innerHTML = "";
     materiasGlobal
         .slice()
-        .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''))
+        .sort((a, b) => (a.nombre || '').trim().localeCompare((b.nombre || '').trim()))
         .forEach(m => {
             const opt = document.createElement("option");
-            opt.value = m.nombre;
+            opt.value = (m.nombre || '').trim();
             opt.dataset.id = m.id;
             datalist.appendChild(opt);
         });
@@ -304,8 +310,7 @@ function seleccionarMateriaDesdeInput() {
     const input = document.getElementById("inputBuscarMateria");
     const hidden = document.getElementById("selectMateria");
     if (!input || !hidden) return;
-    const val = (input.value || '').trim().toUpperCase();
-    const found = materiasGlobal.find(m => (m.nombre || '').toUpperCase() === val);
+    const found = buscarMateriaPorNombre(input.value);
     if (found) {
         hidden.value = found.id;
     } else {
@@ -801,7 +806,7 @@ async function agregarMateria() {
 
     // Si no tiene materiaId pero escribió el nombre de una materia existente, resolverla
     if (!materiaId && inputBuscar) {
-        const found = materiasGlobal.find(m => (m.nombre || '').toUpperCase() === inputBuscar);
+        const found = buscarMateriaPorNombre(inputBuscar);
         if (found) {
             materiaId = found.id;
             document.getElementById("selectMateria").value = found.id;

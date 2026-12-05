@@ -12,7 +12,7 @@ class MateriaRepository {
     }
 
     async findByNombre(nombre) {
-        const [rows] = await db.query("SELECT * FROM materias WHERE UPPER(nombre) = UPPER(?) AND deleted_at IS NULL", [nombre]);
+        const [rows] = await db.query("SELECT * FROM materias WHERE UPPER(TRIM(nombre)) = UPPER(TRIM(?)) AND deleted_at IS NULL", [nombre]);
         return rows[0];
     }
 
