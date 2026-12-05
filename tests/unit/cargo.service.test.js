@@ -104,5 +104,16 @@ describe('CargoService', () => {
       expect(AuditoriaService.registrar).toHaveBeenCalledWith(1, 'ADD_DISTRIBUCION', 'CARGO', 1, expect.any(Object));
     });
   });
+
+  describe('deleteCargo', () => {
+    it('should delete cargo and record audit log', async () => {
+      CargoRepository.delete.mockResolvedValue();
+
+      await CargoService.deleteCargo(15, 1);
+
+      expect(CargoRepository.delete).toHaveBeenCalledWith(15);
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(1, 'DELETE', 'CARGO', 15, { id: 15 });
+    });
+  });
 });
 

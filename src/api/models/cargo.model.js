@@ -104,10 +104,10 @@ class CargoRepository {
         `, [numero_puesto, tipo_cargo, total_horas || null, estado || 'activo', id]);
     }
 
-    async delete(id, userId) {
+    async delete(id) {
         await db.query(
-            "UPDATE cargos SET deleted_at=NOW(), deleted_by=?, estado='inactivo' WHERE id=?",
-            [userId, id]
+            "UPDATE cargos SET deleted_at=NOW(), estado='inactivo' WHERE id=? AND deleted_at IS NULL",
+            [id]
         );
     }
 

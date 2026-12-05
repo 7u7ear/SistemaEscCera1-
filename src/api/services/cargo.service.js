@@ -38,7 +38,7 @@ class CargoService {
     }
 
     async deleteCargo(id, userId) {
-        await CargoRepository.delete(id, userId);
+        await CargoRepository.delete(id);
         await AuditoriaService.registrar(userId, 'DELETE', 'CARGO', id, { id });
     }
 
