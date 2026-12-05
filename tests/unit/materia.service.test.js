@@ -4,8 +4,12 @@
 
 jest.mock('../../src/api/models/materia.model', () => ({
   findAll: jest.fn(),
+  findById: jest.fn(),
   findByNombre: jest.fn(),
-  create: jest.fn()
+  create: jest.fn(),
+  update: jest.fn(),
+  countUsages: jest.fn(),
+  softDelete: jest.fn()
 }));
 
 jest.mock('../../src/api/services/auditoria.service', () => ({
@@ -51,6 +55,58 @@ describe('MateriaService', () => {
         nombre: 'EDUCACION ARTISTICA'
       });
       expect(result).toEqual({ id: 15, nombre: 'EDUCACION ARTISTICA' });
+    });
+  });
+
+  describe('updateMateria', () => {
+    it('debe lanzar 404 si la materia no existe', async () => {
+      MateriaRepository.findById.mockResolvedValue(null);
+      await expect(MateriaService.updateMateria(99, { nombre: 'BIOLOGIA' }, 1))
+        .rejects.toMatchObject({ status: 404 });
+    });
+
+    it('debe lanzar 400 si ya existe otra materia con el mismo nombre', async () => {
+      MateriaRepository.findById.mockResolvedValue({ id: 7, nombre: 'BIOLOGIA ' });
+      MateriaRepository.findByNombre.mockResolvedValue({ id: 61, nombre: 'BIOLOGIA' });
+      await expect(MateriaService.updateMateria(7, { nombre: 'Biología' }, 1))
+        .rejects.toMatchObject({ status: 400 });
+    });
+
+    it('debe normalizar el nombre, actualizar y registrar auditoría', async () => {
+      MateriaRepository.findById.mockResolvedValue({ id: 7, nombre: 'BIOLOGIA ' });
+      MateriaRepository.findByNombre.mockResolvedValue({ id: 7, nombre: 'BIOLOGIA ' });
+
+      const res = await MateriaService.updateMateria(7, { nombre: ' Biología ' }, 2);
+
+      expect(MateriaRepository.update).toHaveBeenCalledWith(7, 'BIOLOGIA');
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'UPDATE', 'MATERIAS', 7, {
+        nombre_anterior: 'BIOLOGIA ',
+        nombre_nuevo: 'BIOLOGIA'
+      });
+      expect(res).toEqual({ id: 7, nombre: 'BIOLOGIA' });
+    });
+  });
+
+  describe('deleteMateria', () => {
+    it('debe impedir eliminar si la materia está en uso en horarios o previas', async () => {
+      MateriaRepository.findById.mockResolvedValue({ id: 10, nombre: 'ED. FISICA' });
+      MateriaRepository.countUsages.mockResolvedValue(3);
+
+      await expect(MateriaService.deleteMateria(10, 2))
+        .rejects.toMatchObject({ status: 400 });
+      expect(MateriaRepository.softDelete).not.toHaveBeenCalled();
+    });
+
+    it('debe hacer baja lógica y auditar cuando la materia no está en uso', async () => {
+      MateriaRepository.findById.mockResolvedValue({ id: 99, nombre: 'PRUEBA' });
+      MateriaRepository.countUsages.mockResolvedValue(0);
+
+      await MateriaService.deleteMateria(99, 2);
+
+      expect(MateriaRepository.softDelete).toHaveBeenCalledWith(99);
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'DELETE', 'MATERIAS', 99, {
+        nombre: 'PRUEBA'
+      });
     });
   });
 });

@@ -286,11 +286,16 @@
     <!-- SECCION PUESTOS -->
     <div id="seccion-cargos" class="view-section">
         <div class="card p-4">
-            <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <h3 class="fw-bold mb-0">Puestos Institucionales</h3>
-                <button class="btn btn-primary px-4" onclick="abrirModalCargo()">
-                    <i class="bi bi-plus-circle"></i> Nuevo Puesto
-                </button>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-outline-primary px-4" onclick="abrirModalGestionMaterias()">
+                        <i class="bi bi-book me-1"></i> Gestionar Materias
+                    </button>
+                    <button class="btn btn-primary px-4" onclick="abrirModalCargo()">
+                        <i class="bi bi-plus-circle"></i> Nuevo Puesto
+                    </button>
+                </div>
             </div>
             <div class="mb-4">
                 <div class="input-group">
@@ -1359,6 +1364,43 @@
   </div>
 </div>
 
+<!-- MODAL GESTIÓN DE MATERIAS -->
+<div class="modal fade" id="modalGestionMaterias" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header border-0 bg-primary text-white">
+        <h5 class="modal-title fw-bold"><i class="bi bi-book-half me-2"></i>Gestionar Materias / Funciones</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="row g-2 mb-3">
+          <div class="col-md-8">
+            <input type="text" id="inputCrearMateriaGestion" class="form-control text-uppercase" placeholder="Nueva materia o función (Ej: TALLER DE CERAMICA)">
+          </div>
+          <div class="col-md-4 d-grid">
+            <button type="button" class="btn btn-success fw-bold" id="btnCrearMateriaGestion" onclick="crearMateriaDesdeGestion()">
+              <i class="bi bi-plus-lg me-1"></i> Agregar Materia
+            </button>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <div class="input-group">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+            <input type="text" id="buscadorGestionMaterias" class="form-control border-start-0" placeholder="Buscar materia..." oninput="renderTablaGestionMaterias()">
+          </div>
+          <span class="badge bg-light text-dark border px-3 py-2 text-nowrap" id="badgeTotalMateriasGestion">0 materias</span>
+        </div>
+        <div class="table-responsive" style="max-height: 400px; overflow-y: auto;" id="tablaGestionMaterias">
+          <div class="text-center p-4"><div class="spinner-border text-primary"></div></div>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL NUEVO TIPO DE LICENCIA -->
 <div class="modal fade" id="modalNuevoTipoLicencia" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -1526,7 +1568,7 @@
 <script src="dashboard_script.js?v=final_fix_v5"></script>
 <script src="components/inicioComponent.js?v=20261201_1"></script>
 <script src="components/docentesComponent.js?v=20261201_1"></script>
-<script src="components/cargosComponent.js?v=20261205_1"></script>
+<script src="components/cargosComponent.js?v=20261205_2"></script>
 <script src="components/tramitacionesComponent.js?v=final_fix_v5"></script>
 <script src="components/licenciasComponent.js?v=final_fix_v5"></script>
 <script src="components/planillaFirmasComponent.js?v=final_fix_v5"></script>

@@ -387,6 +387,194 @@ async function cargarMaterias() {
     }
 }
 
+let materiaEditandoId = null;
+
+function escapeHtmlMateria(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function abrirModalGestionMaterias() {
+    materiaEditandoId = null;
+    const inputCrear = document.getElementById("inputCrearMateriaGestion");
+    const buscador = document.getElementById("buscadorGestionMaterias");
+    if (inputCrear) inputCrear.value = "";
+    if (buscador) buscador.value = "";
+
+    await cargarMaterias();
+    renderTablaGestionMaterias();
+
+    const modalEl = document.getElementById("modalGestionMaterias");
+    if (modalEl && window.bootstrap && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+function renderTablaGestionMaterias() {
+    const container = document.getElementById("tablaGestionMaterias");
+    const badgeTotal = document.getElementById("badgeTotalMateriasGestion");
+    if (!container) return;
+
+    const filtro = (document.getElementById("buscadorGestionMaterias")?.value || "").trim().toLowerCase();
+    const lista = materiasGlobal
+        .filter(m => (m.nombre || "").toLowerCase().includes(filtro))
+        .slice()
+        .sort((a, b) => (a.nombre || "").trim().localeCompare((b.nombre || "").trim()));
+
+    if (badgeTotal) {
+        badgeTotal.innerText = `${lista.length} materia${lista.length === 1 ? '' : 's'}`;
+    }
+
+    if (lista.length === 0) {
+        container.innerHTML = '<p class="text-center text-muted p-4 mb-0">No se encontraron materias.</p>';
+        return;
+    }
+
+    let html = `
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light sticky-top">
+                <tr>
+                    <th style="width: 50px;" class="text-center">#</th>
+                    <th>Nombre</th>
+                    <th style="width: 170px;" class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    lista.forEach((m, idx) => {
+        const esEditando = Number(materiaEditandoId) === Number(m.id);
+        const tieneEspacio = (m.nombre || "") !== (m.nombre || "").trim();
+        const badgeEspacio = tieneEspacio
+            ? ' <span class="badge bg-warning text-dark ms-1" title="Tiene espacios al inicio o al final">Espacio extra</span>'
+            : '';
+
+        if (esEditando) {
+            html += `
+                <tr>
+                    <td class="text-center text-muted small">${idx + 1}</td>
+                    <td>
+                        <input type="text" id="inputEditMateria-${m.id}" class="form-control form-control-sm text-uppercase" value="${escapeHtmlMateria((m.nombre || '').trim())}">
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-success fw-bold" onclick="guardarEdicionMateria(${m.id})" title="Guardar">
+                                <i class="bi bi-check-lg"></i> Guardar
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="cancelarEdicionMateria()" title="Cancelar">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        } else {
+            html += `
+                <tr>
+                    <td class="text-center text-muted small">${idx + 1}</td>
+                    <td class="fw-semibold text-dark">${escapeHtmlMateria(m.nombre)}${badgeEspacio}</td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-warning" onclick="iniciarEdicionMateria(${m.id})" title="Renombrar materia">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-danger" onclick="eliminarMateriaGestion(${m.id})" title="Eliminar materia">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+    });
+
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function iniciarEdicionMateria(id) {
+    materiaEditandoId = id;
+    renderTablaGestionMaterias();
+    const input = document.getElementById(`inputEditMateria-${id}`);
+    if (input) {
+        input.focus();
+        input.select();
+    }
+}
+
+function cancelarEdicionMateria() {
+    materiaEditandoId = null;
+    renderTablaGestionMaterias();
+}
+
+async function crearMateriaDesdeGestion() {
+    const input = document.getElementById("inputCrearMateriaGestion");
+    const btn = document.getElementById("btnCrearMateriaGestion");
+    const nombre = (input ? input.value : "").trim();
+    if (!nombre) return alert("Ingrese el nombre de la materia");
+
+    if (btn) btn.disabled = true;
+    try {
+        const res = await api.post("/api/v1/materias", { nombre });
+        const data = await res.json();
+        if (!res.ok) return alert("Error: " + api.getErrorMessage(data));
+
+        if (input) input.value = "";
+        await cargarMaterias();
+        renderTablaGestionMaterias();
+    } catch (err) {
+        alert("Error al crear materia: " + api.getErrorMessage(err));
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function guardarEdicionMateria(id) {
+    const input = document.getElementById(`inputEditMateria-${id}`);
+    const nombre = (input ? input.value : "").trim();
+    if (!nombre) return alert("El nombre de la materia no puede quedar vacío");
+
+    try {
+        const res = await api.put(`/api/v1/materias/${id}`, { nombre });
+        const data = await res.json();
+        if (!res.ok) return alert("Error: " + api.getErrorMessage(data));
+
+        materiaEditandoId = null;
+        await cargarMaterias();
+        renderTablaGestionMaterias();
+    } catch (err) {
+        alert("Error al actualizar materia: " + api.getErrorMessage(err));
+    }
+}
+
+async function eliminarMateriaGestion(id) {
+    const m = materiasGlobal.find(item => Number(item.id) === Number(id));
+    const nombreTxt = m ? (m.nombre || "").trim() : `ID ${id}`;
+    if (!confirm(`¿Desea eliminar la materia "${nombreTxt}"?`)) return;
+
+    try {
+        const res = await api.delete(`/api/v1/materias/${id}`);
+        const data = await res.json();
+        if (!res.ok) return alert("No se pudo eliminar: " + api.getErrorMessage(data));
+
+        await cargarMaterias();
+        renderTablaGestionMaterias();
+    } catch (err) {
+        alert("Error al eliminar materia: " + api.getErrorMessage(err));
+    }
+}
+
+window.abrirModalGestionMaterias = abrirModalGestionMaterias;
+window.renderTablaGestionMaterias = renderTablaGestionMaterias;
+window.iniciarEdicionMateria = iniciarEdicionMateria;
+window.cancelarEdicionMateria = cancelarEdicionMateria;
+window.crearMateriaDesdeGestion = crearMateriaDesdeGestion;
+window.guardarEdicionMateria = guardarEdicionMateria;
+window.eliminarMateriaGestion = eliminarMateriaGestion;
+
 let selectorCursoEstado = {
     modalidad: null,
     turno: null,
