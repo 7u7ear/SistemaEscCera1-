@@ -1,5 +1,5 @@
 const UsuarioService = require('../services/usuario.service');
-const { loginSchema, registerSchema, adminCreateSchema, updateStatusSchema, updatePerfilSchema } = require('../validations/usuario.validation');
+const { loginSchema, registerSchema, adminCreateSchema, updateStatusSchema, updatePerfilSchema, updateUserSchema } = require('../validations/usuario.validation');
 const logger = require('../services/logger.service');
 const { generarToken } = require('../utils/jwt.util');
 
@@ -97,6 +97,20 @@ class UsuarioController {
             const perfilIds = parsed.perfil_ids || (parsed.perfil_id ? [parsed.perfil_id] : []);
             await UsuarioService.updateUserPerfiles(id, perfilIds, req.user.id);
             res.json({ message: 'Perfiles de usuario actualizados correctamente', perfil_ids: perfilIds });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async update(req, res, next) {
+        try {
+            const id = parseInt(req.params.id, 10);
+            if (isNaN(id) || id <= 0) {
+                return res.status(400).json({ error: 'ID de usuario inválido' });
+            }
+            const validatedData = updateUserSchema.parse(req.body);
+            const updated = await UsuarioService.updateUserData(id, validatedData, req.user.id);
+            res.json({ message: 'Datos del usuario actualizados correctamente', ...updated });
         } catch (err) {
             next(err);
         }

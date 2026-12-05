@@ -203,6 +203,22 @@ class UsuarioService {
         return this.updateUserPerfiles(id, ids, adminId);
     }
 
+    async updateUserData(id, data, adminId) {
+        const user = await UsuarioRepository.findById(id);
+        if (!user) {throw new AppError('Usuario no encontrado', 404);}
+
+        const nombre = normalizeText(data.nombre);
+        const email = normalizeEmail(data.email) || null;
+
+        await UsuarioRepository.updateDatos(id, { nombre, email });
+        await AuditoriaService.registrar(adminId, 'UPDATE_USER', 'USUARIOS', id, {
+            antes: { nombre: user.nombre, email: user.email || null },
+            despues: { nombre, email }
+        });
+
+        return { nombre, email };
+    }
+
     async deleteUser(id, adminId) {
         if (Number(id) === Number(adminId)) {
             throw new AppError('No podés eliminar tu propio usuario', 400);

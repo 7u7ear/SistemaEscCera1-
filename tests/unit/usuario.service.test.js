@@ -11,6 +11,7 @@ jest.mock('../../src/api/models/usuario.model', () => ({
   create: jest.fn(),
   updateStatus: jest.fn(),
   updatePerfil: jest.fn(),
+  updateDatos: jest.fn(),
   delete: jest.fn(),
   findAdminsWithEmail: jest.fn(),
 }));
@@ -167,5 +168,63 @@ describe('UsuarioService.deleteUser', () => {
 
     expect(res).toEqual({ mode: 'hard' });
     expect(UsuarioRepository.delete).toHaveBeenCalledWith(8);
+  });
+});
+
+describe('UsuarioService.updateUserData', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should throw 404 when user does not exist', async () => {
+    UsuarioRepository.findById.mockResolvedValue(null);
+    await expect(UsuarioService.updateUserData(99, { nombre: 'Test', email: '' }, 2))
+      .rejects.toMatchObject({ status: 404 });
+    expect(UsuarioRepository.updateDatos).not.toHaveBeenCalled();
+  });
+
+  it('should normalize nombre and email, update user data, and record audit log', async () => {
+    UsuarioRepository.findById.mockResolvedValue({
+      id: 2,
+      username: '7u7e',
+      nombre: '7u7e',
+      email: null,
+    });
+
+    const result = await UsuarioService.updateUserData(
+      2,
+      { nombre: 'Arnau Matias E.', email: ' Matias.Arnau@Bue.Edu.Ar ' },
+      2
+    );
+
+    expect(result).toEqual({
+      nombre: 'ARNAU MATIAS E.',
+      email: 'matias.arnau@bue.edu.ar',
+    });
+    expect(UsuarioRepository.updateDatos).toHaveBeenCalledWith(2, {
+      nombre: 'ARNAU MATIAS E.',
+      email: 'matias.arnau@bue.edu.ar',
+    });
+  });
+
+  it('should save null email when empty string is provided', async () => {
+    UsuarioRepository.findById.mockResolvedValue({
+      id: 5,
+      username: 'user5',
+      nombre: 'USER FIVE',
+      email: 'old@escuela.edu.ar',
+    });
+
+    const result = await UsuarioService.updateUserData(
+      5,
+      { nombre: 'Usuario Cinco', email: '' },
+      2
+    );
+
+    expect(result).toEqual({ nombre: 'USUARIO CINCO', email: null });
+    expect(UsuarioRepository.updateDatos).toHaveBeenCalledWith(5, {
+      nombre: 'USUARIO CINCO',
+      email: null,
+    });
   });
 });

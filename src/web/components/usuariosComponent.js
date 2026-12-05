@@ -4,6 +4,16 @@
 
 let perfilesListaGlobal = [];
 
+function _escapeHtmlUsuario(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 async function cargarUsuariosData() {
     const res = await api.get("/api/v1/usuarios");
     if (res.ok) usuariosGlobal = await res.json();
@@ -110,12 +120,14 @@ function renderTablaUsuarios(data) {
         html += `<div class="alert alert-warning border-0 shadow-sm mb-4">
             <h6 class="fw-bold mb-2"><i class="bi bi-exclamation-triangle-fill"></i> Usuarios Pendientes de Aprobación</h6>
             <table class="table table-sm table-hover align-middle mb-0 bg-white rounded">
-                <thead><tr><th>Usuario</th><th>Nombre</th><th>Acciones</th></tr></thead>
+                <thead><tr><th>Usuario</th><th>Nombre</th><th>Email</th><th>Acciones</th></tr></thead>
                 <tbody>`;
         pendientes.forEach(u => {
+            const emailCell = u.email ? _escapeHtmlUsuario(u.email) : '<span class="text-muted small">Sin mail</span>';
             html += `<tr>
-                <td><strong>${u.username}</strong></td>
-                <td>${u.nombre}</td>
+                <td><strong>${_escapeHtmlUsuario(u.username)}</strong></td>
+                <td>${_escapeHtmlUsuario(u.nombre)}</td>
+                <td>${emailCell}</td>
                 <td>
                     <button class="btn btn-sm btn-success fw-bold" onclick="gestionarUsuario(${u.id})">Aprobar / Perfiles</button>
                     <button class="btn btn-sm btn-outline-danger" onclick="cambiarEstadoUsuario(${u.id}, 'rechazado')">Rechazar</button>
@@ -129,16 +141,16 @@ function renderTablaUsuarios(data) {
     html += `<h6 class="fw-bold mb-3 text-muted">Todos los Usuarios</h6>
     <table class="table table-hover align-middle">
         <thead class="table-light">
-            <tr><th>Usuario</th><th>Nombre</th><th>Perfiles (Roles)</th><th>Estado</th><th>Acciones</th></tr>
+            <tr><th>Usuario</th><th>Nombre</th><th>Email</th><th>Perfiles (Roles)</th><th>Estado</th><th>Acciones</th></tr>
         </thead>
         <tbody>`;
 
     otros.forEach(u => {
         let perfilesBadges = '';
         if (Array.isArray(u.perfiles_nombres) && u.perfiles_nombres.length > 0) {
-            perfilesBadges = u.perfiles_nombres.map(p => `<span class="badge bg-primary me-1">${p}</span>`).join('');
+            perfilesBadges = u.perfiles_nombres.map(p => `<span class="badge bg-primary me-1">${_escapeHtmlUsuario(p)}</span>`).join('');
         } else if (u.perfil_nombre) {
-            perfilesBadges = u.perfil_nombre.split(', ').map(p => `<span class="badge bg-primary me-1">${p}</span>`).join('');
+            perfilesBadges = u.perfil_nombre.split(', ').map(p => `<span class="badge bg-primary me-1">${_escapeHtmlUsuario(p)}</span>`).join('');
         } else {
             perfilesBadges = `<span class="badge bg-secondary">Sin Perfil</span>`;
         }
@@ -147,15 +159,17 @@ function renderTablaUsuarios(data) {
         const btnEliminar = esUsuarioActual
             ? ''
             : `<button class="btn btn-sm btn-outline-danger" title="Eliminar Usuario" onclick="eliminarUsuario(${u.id})"><i class="bi bi-trash"></i></button>`;
+        const emailCell = u.email ? _escapeHtmlUsuario(u.email) : '<span class="text-muted small">Sin mail</span>';
 
         html += `<tr>
-            <td><span class="badge bg-light text-dark">${u.username}</span></td>
-            <td>${u.nombre}</td>
+            <td><span class="badge bg-light text-dark">${_escapeHtmlUsuario(u.username)}</span></td>
+            <td>${_escapeHtmlUsuario(u.nombre)}</td>
+            <td>${emailCell}</td>
             <td>${perfilesBadges}</td>
-            <td><span class="badge ${u.estado === 'activo' ? 'bg-success' : 'bg-secondary'}">${u.estado}</span></td>
+            <td><span class="badge ${u.estado === 'activo' ? 'bg-success' : 'bg-secondary'}">${_escapeHtmlUsuario(u.estado)}</span></td>
             <td>
                 <div class="btn-group">
-                    <button class="btn btn-sm btn-outline-primary" title="Gestionar Perfiles / Estado" onclick="gestionarUsuario(${u.id})"><i class="bi bi-shield-lock"></i></button>
+                    <button class="btn btn-sm btn-outline-primary" title="Editar Datos / Perfiles / Estado" onclick="gestionarUsuario(${u.id})"><i class="bi bi-shield-lock"></i></button>
                     <button class="btn btn-sm btn-outline-warning" title="Pausar / Pasar a Pendiente" onclick="cambiarEstadoUsuario(${u.id}, 'pendiente')"><i class="bi bi-pause"></i></button>
                     ${btnEliminar}
                 </div>
@@ -178,7 +192,8 @@ async function gestionarUsuario(id) {
     }
 
     document.getElementById("usuarioId").value = u.id;
-    document.getElementById("usuarioNombre").value = u.nombre;
+    document.getElementById("usuarioNombre").value = u.nombre || "";
+    document.getElementById("usuarioEmail").value = u.email || "";
     document.getElementById("usuarioUsername").value = u.username;
     document.getElementById("usuarioEstado").value = u.estado;
 
@@ -193,9 +208,16 @@ async function gestionarUsuario(id) {
 
 async function guardarCambiosUsuario() {
     const id = document.getElementById("usuarioId").value;
+    const nombre = document.getElementById("usuarioNombre").value.trim();
+    const email = document.getElementById("usuarioEmail").value.trim();
     const estado = document.getElementById("usuarioEstado").value;
 
     const perfil_ids = leerPerfilIds("usuarioPerfilesContainer");
+
+    if (!nombre) {
+        alert("El nombre completo es obligatorio");
+        return;
+    }
 
     if (perfil_ids.length === 0 && estado === 'activo') {
         alert("Debe asignar al menos un perfil para activar al usuario");
@@ -203,6 +225,15 @@ async function guardarCambiosUsuario() {
     }
 
     try {
+        // Guardar Datos Personales (Nombre y Email)
+        const resDatos = await api.patch(`/api/v1/usuarios/${id}`, { nombre, email: email || null });
+        if (!resDatos.ok) {
+            const err = await resDatos.json();
+            alert("Error al actualizar datos del usuario: " + api.getErrorMessage(err));
+            return;
+        }
+        const datosActualizados = await resDatos.json();
+
         // Guardar Perfiles
         const resPerfil = await api.patch(`/api/v1/usuarios/${id}/perfil`, { perfil_ids });
         if (!resPerfil.ok) {
@@ -217,6 +248,13 @@ async function guardarCambiosUsuario() {
             const err = await resEstado.json();
             alert("Error al actualizar estado: " + api.getErrorMessage(err));
             return;
+        }
+
+        if (typeof usuarioActual !== 'undefined' && usuarioActual && Number(id) === Number(usuarioActual.id)) {
+            usuarioActual.nombre = datosActualizados.nombre || nombre;
+            usuarioActual.email = datosActualizados.email || null;
+            const tituloEl = document.getElementById("titulo");
+            if (tituloEl) tituloEl.innerText = `Bienvenido/a, ${usuarioActual.nombre}`;
         }
 
         modalUsuario.hide();
@@ -277,6 +315,7 @@ async function ejecutarCrearUsuario() {
 
     const data = {
         nombre: document.getElementById("crearNombre").value.trim(),
+        email: document.getElementById("crearEmail").value.trim() || null,
         username: document.getElementById("crearUsername").value.trim(),
         password: document.getElementById("crearPassword").value,
         perfil_ids: perfil_ids

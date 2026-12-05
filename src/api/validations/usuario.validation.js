@@ -43,6 +43,11 @@ const updatePerfilSchema = z.object({
     message: 'Debe especificar perfil_id o perfil_ids'
 });
 
+const updateUserSchema = z.object({
+    nombre: z.string().trim().min(1, 'Nombre es requerido'),
+    email: z.string().trim().email('Email inválido').optional().nullable().or(z.literal(''))
+});
+
 const forgotPasswordSchema = z.object({
     identifier: z.string().min(1, 'Debe ingresar su usuario o correo electrónico')
 });
@@ -58,6 +63,7 @@ module.exports = {
     adminCreateSchema,
     updateStatusSchema,
     updatePerfilSchema,
+    updateUserSchema,
     forgotPasswordSchema,
     resetPasswordSchema
 };

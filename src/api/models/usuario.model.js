@@ -38,7 +38,7 @@ class UsuarioRepository {
 
     async findByUsername(username) {
         const [rows] = await db.query(
-            "SELECT * FROM usuarios WHERE username = ?",
+            "SELECT * FROM usuarios WHERE username = ? AND activo = 1",
             [username]
         );
         return rows[0];
@@ -208,6 +208,13 @@ class UsuarioRepository {
         );
     }
 
+    async updateDatos(id, { nombre, email }) {
+        await db.query(
+            "UPDATE usuarios SET nombre = ?, email = ? WHERE id = ? AND activo = 1",
+            [nombre, email || null, id]
+        );
+    }
+
     async hasOperationalHistory(userId, connection) {
         const checks = [
             ['SELECT 1 FROM auditoria WHERE user_id = ? LIMIT 1', [userId]],
@@ -233,9 +240,15 @@ class UsuarioRepository {
 
             const keepHistory = await this.hasOperationalHistory(id, connection);
             if (keepHistory) {
+                const [userRows] = await connection.query("SELECT username FROM usuarios WHERE id = ? LIMIT 1", [id]);
+                const currentUsername = userRows[0] ? userRows[0].username : `user_${id}`;
+                const suffix = `__del_${id}`;
+                const archivedUsername = currentUsername.includes('__del_')
+                    ? currentUsername.slice(0, 50)
+                    : `${currentUsername.slice(0, Math.max(1, 50 - suffix.length))}${suffix}`;
                 await connection.query(
-                    "UPDATE usuarios SET activo = 0, estado = 'rechazado', perfil_id = NULL, perfil = NULL WHERE id = ?",
-                    [id]
+                    "UPDATE usuarios SET username = ?, activo = 0, estado = 'rechazado', perfil_id = NULL, perfil = NULL WHERE id = ?",
+                    [archivedUsername, id]
                 );
             } else {
                 await connection.query("DELETE FROM usuarios WHERE id = ?", [id]);
