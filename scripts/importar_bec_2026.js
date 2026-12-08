@@ -467,10 +467,6 @@ async function main() {
 
             let emailAlumno = extractValidEmail(getVal(row, cols.emailCorreo))
                 || extractValidEmail(getVal(row, cols.emailAlt));
-            if (emailAlumno && usedEmails.has(emailAlumno)) {
-                stats.warnings.push(`[${sh.name} fila ${rIdx + 1}] DNI ${dni}: email de alumno duplicado (${emailAlumno}), se guardará NULL en alumnos.email.`);
-                emailAlumno = null;
-            }
 
             const familiares = [
                 extractFamiliar(row, 'a1', cols),
@@ -478,6 +474,10 @@ async function main() {
             ].filter(Boolean);
 
             if (checkOnly) {
+                if (emailAlumno && usedEmails.has(emailAlumno)) {
+                    stats.warnings.push(`[${sh.name} fila ${rIdx + 1}] DNI ${dni}: email de alumno duplicado (${emailAlumno}), se guardará NULL en alumnos.email.`);
+                    emailAlumno = null;
+                }
                 if (emailAlumno) {usedEmails.add(emailAlumno);}
                 stats.creados++;
                 stats.familiaresAgregados += familiares.length;
@@ -525,6 +525,8 @@ async function main() {
                 const conn = await db.getConnection();
                 try {
                     await conn.beginTransaction();
+                    let famCountInserted = 0;
+                    let inscInserted = 0;
                     if (necesitaFamiliares) {
                         for (const f of familiares) {
                             await conn.query(
@@ -532,7 +534,7 @@ async function main() {
                                  VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
                                 [f.nombre, f.apellido, f.dni, f.telefono, f.email, f.parentesco, alumno.id]
                             );
-                            stats.familiaresAgregados++;
+                            famCountInserted++;
                         }
                     }
                     if (!yaEnBec) {
@@ -546,9 +548,11 @@ async function main() {
                              VALUES (?, 'matriculacion', CURDATE(), ?, ?)`,
                             [alumno.id, JSON.stringify({ curso_id: cursoDb.id, curso_nombre: `${cursoSpec.anio}${cursoSpec.division}`, anio_lectivo: anioLectivo }), systemUserId]
                         );
-                        stats.inscripcionesCreadas++;
+                        inscInserted++;
                     }
                     await conn.commit();
+                    stats.familiaresAgregados += famCountInserted;
+                    stats.inscripcionesCreadas += inscInserted;
                     stats.existentesCompletados++;
                 } catch (err) {
                     await conn.rollback();
@@ -557,6 +561,10 @@ async function main() {
                     conn.release();
                 }
             } else {
+                if (emailAlumno && usedEmails.has(emailAlumno)) {
+                    stats.warnings.push(`[${sh.name} fila ${rIdx + 1}] DNI ${dni}: email de alumno duplicado (${emailAlumno}), se guardará NULL en alumnos.email.`);
+                    emailAlumno = null;
+                }
                 if (emailAlumno) {usedEmails.add(emailAlumno);}
 
                 if (!apply) {
@@ -576,13 +584,14 @@ async function main() {
                     );
                     const alumnoId = resAlu.insertId;
 
+                    let famCountInserted = 0;
                     for (const f of familiares) {
                         await conn.query(
                             `INSERT INTO familiares (nombre, apellido, dni, telefono, email, parentesco, alumno_id, created_at, updated_at)
                              VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
                             [f.nombre, f.apellido, f.dni, f.telefono, f.email, f.parentesco, alumnoId]
                         );
-                        stats.familiaresAgregados++;
+                        famCountInserted++;
                     }
 
                     await conn.query(
@@ -601,9 +610,10 @@ async function main() {
                          VALUES (?, 'matriculacion', CURDATE(), ?, ?)`,
                         [alumnoId, JSON.stringify({ curso_id: cursoDb.id, curso_nombre: `${cursoSpec.anio}${cursoSpec.division}`, anio_lectivo: anioLectivo }), systemUserId]
                     );
-                    stats.inscripcionesCreadas++;
 
                     await conn.commit();
+                    stats.familiaresAgregados += famCountInserted;
+                    stats.inscripcionesCreadas++;
                     stats.creados++;
                 } catch (err) {
                     await conn.rollback();
@@ -616,11 +626,21 @@ async function main() {
     }
 
     if (apply) {
-        await db.query(
-            `INSERT INTO auditoria (user_id, action, entity, entity_id, details, created_at)
-             VALUES (?, 'IMPORT_BEC', 'ALUMNOS', NULL, ?, NOW())`,
-            [systemUserId, JSON.stringify({ anioLectivo, archivo: path.basename(xlsxPath), ...stats, warnings: stats.warnings.length })]
-        );
+        const AuditoriaService = require('../src/api/services/auditoria.service');
+        await AuditoriaService.registrar(systemUserId, 'IMPORT_BEC', 'ALUMNOS', null, {
+            anioLectivo,
+            archivo: path.basename(xlsxPath),
+            sheetsProcesadas: stats.sheetsProcesadas,
+            totalFilas: stats.totalFilas,
+            creados: stats.creados,
+            existentesCompletados: stats.existentesCompletados,
+            existentesYaMatriculados: stats.existentesYaMatriculados,
+            familiaresAgregados: stats.familiaresAgregados,
+            inscripcionesCreadas: stats.inscripcionesCreadas,
+            omitidosSinDni: stats.omitidosSinDni,
+            omitidosEliminados: stats.omitidosEliminados,
+            warnings: stats.warnings.length
+        });
     }
 
     console.log('=== RESUMEN ===');
