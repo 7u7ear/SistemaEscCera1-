@@ -630,16 +630,19 @@ async function cargarCursosList() {
         return;
     }
 
-    // 1. Agrupar por Modalidad
+    // 1. Agrupar por Modalidad (separando INGRESANTES en su propia solapa)
+    const esIngresantes = (c) => String(c.especialidad || '').trim().toUpperCase().startsWith('INGRESANTE');
     const porModalidad = {};
     cursosListGlobal.forEach(c => {
-        const mod = (c.modalidad || c.especialidad || 'General').toUpperCase().trim();
+        const mod = esIngresantes(c)
+            ? 'INGRESANTES'
+            : (c.modalidad || c.especialidad || 'General').toUpperCase().trim();
         if (!porModalidad[mod]) porModalidad[mod] = [];
         porModalidad[mod].push(c);
     });
 
-    // Ordenar explícitamente: 1. B.E.C, 2. T.C.A, 3. AUX
-    const ordenPrioridad = ['B.E.C', 'T.C.A', 'AUX'];
+    // Ordenar explícitamente: 1. B.E.C, 2. T.C.A, 3. AUX, 4. INGRESANTES
+    const ordenPrioridad = ['B.E.C', 'T.C.A', 'AUX', 'INGRESANTES'];
     const modalidadesOrdenadas = Object.entries(porModalidad).sort(([a], [b]) => {
         let idxA = ordenPrioridad.findIndex(p => a.includes(p));
         let idxB = ordenPrioridad.findIndex(p => b.includes(p));
@@ -654,7 +657,8 @@ async function cargarCursosList() {
     for (const [modName, cursosMod] of modalidadesOrdenadas) {
         const modCollapseId = `collapse-mod-${modIndex}`;
         const modHeadingId = `heading-mod-${modIndex}`;
-        const isModTcaOrAux = modName.includes('T.C.A') || modName.includes('AUX');
+        const isIngresantesMod = modName === 'INGRESANTES';
+        const isModTcaOrAux = !isIngresantesMod && (modName.includes('T.C.A') || modName.includes('AUX'));
 
         html += `
             <div class="accordion-item border-0 mb-2">
@@ -668,7 +672,29 @@ async function cargarCursosList() {
                     <div class="accordion-body p-1 pt-2">
         `;
 
-        if (isModTcaOrAux) {
+        if (isIngresantesMod) {
+            const ordenIng = ['B.E.C', 'AUX', 'T.C.A'];
+            const cursosIngOrdenados = [...cursosMod].sort((a, b) => {
+                const modA = (a.modalidad || '').toUpperCase().trim();
+                const modB = (b.modalidad || '').toUpperCase().trim();
+                const idxA = ordenIng.indexOf(modA) === -1 ? 99 : ordenIng.indexOf(modA);
+                const idxB = ordenIng.indexOf(modB) === -1 ? 99 : ordenIng.indexOf(modB);
+                return idxA - idxB;
+            });
+
+            html += `<div class="list-group list-group-flush">`;
+            cursosIngOrdenados.forEach(c => {
+                const modLabel = (c.modalidad || '').trim();
+                html += `
+                    <button class="list-group-item list-group-item-action border-0 rounded mb-1 py-1 px-2 fw-semibold"
+                            id="btn-sidebar-curso-${c.id}"
+                            onclick="seleccionarCurso(${c.id})">
+                        <span class="small"><i class="bi bi-mortarboard text-secondary me-1"></i> Ingresantes ${modLabel}</span>
+                    </button>
+                `;
+            });
+            html += `</div>`;
+        } else if (isModTcaOrAux) {
             // Estructura para T.C.A y AUX: Subgrupos por TURNO (MAÑANA -> TARDE -> NOCHE) -> Año/División
             const porTurno = {};
             cursosMod.forEach(c => {
