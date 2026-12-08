@@ -218,14 +218,14 @@ async function guardarAlumno() {
         nombre: document.getElementById("alumnoNombre").value.trim(),
         apellido: document.getElementById("alumnoApellido").value.trim(),
         dni: document.getElementById("alumnoDni").value.trim(),
-        fecha_nacimiento: document.getElementById("alumnoFechaNac").value,
+        fecha_nacimiento: document.getElementById("alumnoFechaNac").value || null,
         direccion: document.getElementById("alumnoDireccion").value.trim() || null,
         email: document.getElementById("alumnoEmail").value.trim() || null,
         familiares: []
     };
 
-    if (!data.apellido || !data.nombre || !data.dni || !data.fecha_nacimiento) {
-        return alert("Por favor complete los campos obligatorios del alumno (Apellido, Nombre, DNI y Fecha de Nacimiento).");
+    if (!data.apellido || !data.nombre || !data.dni) {
+        return alert("Por favor complete los campos obligatorios del alumno (Apellido, Nombre y DNI).");
     }
 
     // Recolectar lista de responsables

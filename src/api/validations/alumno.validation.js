@@ -14,7 +14,7 @@ const createAlumnoSchema = z.object({
     apellido: z.string().min(1, 'Apellido es requerido'),
     nombre: z.string().min(1, 'Nombre es requerido'),
     dni: z.string().min(1, 'DNI es requerido'),
-    fecha_nacimiento: z.string().min(1, 'Fecha de nacimiento es requerida'),
+    fecha_nacimiento: z.string().optional().nullable().or(z.literal('')),
     direccion: z.string().optional().nullable(),
     email: z.string().email('Email inválido').optional().nullable().or(z.literal('')),
     familiar: familiarSchema.optional().nullable(),
@@ -25,7 +25,7 @@ const updateAlumnoSchema = z.object({
     apellido: z.string().min(1, 'Apellido es requerido'),
     nombre: z.string().min(1, 'Nombre es requerido'),
     dni: z.string().min(1, 'DNI es requerido'),
-    fecha_nacimiento: z.string().min(1, 'Fecha de nacimiento es requerida'),
+    fecha_nacimiento: z.string().optional().nullable().or(z.literal('')),
     direccion: z.string().optional().nullable(),
     email: z.string().email('Email inválido').optional().nullable().or(z.literal('')),
     familiares: z.array(familiarSchema).optional().nullable()

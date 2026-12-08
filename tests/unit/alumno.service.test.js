@@ -51,9 +51,9 @@ describe('AlumnoService', () => {
       const mockConn = {
         beginTransaction: jest.fn(),
         query: jest.fn()
+          .mockResolvedValueOnce([[{ id: 5, modalidad: 'B.E.C', nombre: '2º1º' }]])
           .mockResolvedValueOnce([[]])
           .mockResolvedValueOnce([{ insertId: 55 }])
-          .mockResolvedValueOnce([[{ nombre: '2º1º' }]])
           .mockResolvedValueOnce([{ affectedRows: 1 }]),
         commit: jest.fn(),
         rollback: jest.fn(),
@@ -71,10 +71,12 @@ describe('AlumnoService', () => {
       });
     });
 
-    it('debe lanzar error 400 si el alumno ya está matriculado en ese ciclo lectivo', async () => {
+    it('debe lanzar error 400 si el alumno ya está matriculado en otro curso de B.E.C ese ciclo lectivo', async () => {
       const mockConn = {
         beginTransaction: jest.fn(),
-        query: jest.fn().mockResolvedValueOnce([[{ id: 1 }]]),
+        query: jest.fn()
+          .mockResolvedValueOnce([[{ id: 6, modalidad: 'B.E.C', nombre: '2º2º' }]])
+          .mockResolvedValueOnce([[{ id: 1, curso_id: 5, modalidad: 'B.E.C' }]]),
         commit: jest.fn(),
         rollback: jest.fn(),
         release: jest.fn()
@@ -82,9 +84,28 @@ describe('AlumnoService', () => {
       db.getConnection.mockResolvedValue(mockConn);
 
       await expect(
-        AlumnoService.matricularAlumno({ alumno_id: 3, curso_id: 5, anio_lectivo: 2027 }, 2)
+        AlumnoService.matricularAlumno({ alumno_id: 3, curso_id: 6, anio_lectivo: 2026 }, 2)
       ).rejects.toMatchObject({ status: 400 });
       expect(mockConn.rollback).toHaveBeenCalled();
+    });
+
+    it('debe permitir matricular en T.C.A o AUX aunque ya esté en otro curso de T.C.A/AUX o B.E.C', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn()
+          .mockResolvedValueOnce([[{ id: 30, modalidad: 'AUX', nombre: '1ºVITRAL' }]])
+          .mockResolvedValueOnce([[{ id: 1, curso_id: 18, modalidad: 'T.C.A' }]])
+          .mockResolvedValueOnce([{ insertId: 88 }])
+          .mockResolvedValueOnce([{ affectedRows: 1 }]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      const id = await AlumnoService.matricularAlumno({ alumno_id: 3, curso_id: 30, anio_lectivo: 2026 }, 2);
+      expect(id).toBe(88);
+      expect(mockConn.commit).toHaveBeenCalled();
     });
   });
 

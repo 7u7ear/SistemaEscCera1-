@@ -9,8 +9,8 @@
 
 ### Carga Masiva de Estudiantes, Adultos Responsables y Matriculación 2026
 - [x] Permitir `familiares.dni` opcional (`NULL`) en BD (`2026_12_08_familiares_dni_nullable.sql`), API y UI (2026-12-08).
-- [ ] **Preparación previa en BD y reglas:** hacer `alumnos.fecha_nacimiento` opcional (`NULL`), cambiar índice `familiares_dni_unique` a índice común para permitir hermanos con mismo adulto responsable, y ajustar regla de matriculación (máximo `1` curso `B.E.C` por año lectivo; múltiples permitidos en `T.C.A` / `AUX`).
-- [ ] **Paso 1 — B.E.C (`Listado BEC 2026.xlsx`):** importar `275` alumnos, adultos responsables y matriculación `2026` en las `17` divisiones (`1°1°` a `5°3°`), completando solo datos faltantes si el DNI ya existe en la BD (sin pisar datos cargados manualmente).
+- [x] **Preparación previa en BD y reglas:** `alumnos.fecha_nacimiento` opcional (`NULL`), índice `idx_familiares_dni` no-único (`2026_12_08_alumnos_fecha_nac_nullable_y_familiares_idx.sql`), y regla de matriculación (máximo `1` curso `B.E.C` por año lectivo; múltiples permitidos en `T.C.A` / `AUX`) (2026-12-08).
+- [ ] **Paso 1 — B.E.C (`Listado BEC 2026.xlsx`):** script `scripts/importar_bec_2026.js` listo y verificado (`274` alumnos, `505` familiares en `17` divisiones); pendiente ejecutar migración SQL + `--apply` en DonWeb.
 - [ ] **Paso 2 — Cursos Ingresantes:** crear los 3 cursos de `INGRESANTES` por separado (`B.E.C`, `AUX` y `T.C.A`).
 - [ ] **Paso 3 — Ingresantes (`alumnos_bd.csv`):** importar los `70` ingresantes (`1º BEC`) en `INGRESANTES B.E.C` (definir ciclo lectivo `2026`).
 - [ ] **Paso 4 — T.C.A (`alumnos_bd.csv`):** importar `148` registros activos (`MATRICULA = 2026`) de los 3 turnos (`TM`, `TT`, `TN`).

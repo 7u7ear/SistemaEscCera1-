@@ -78,12 +78,13 @@ class AlumnoService {
             const apellido = normalizeText(data.apellido);
             const nombre = normalizeText(data.nombre);
             const email = normalizeEmail(data.email);
+            const fechaNac = data.fecha_nacimiento ? String(data.fecha_nacimiento).trim() || null : null;
 
             // Insertar alumno
             const [result] = await connection.query(
                 `INSERT INTO alumnos (apellido, nombre, dni, fecha_nacimiento, direccion, email, created_at, updated_at) 
                  VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-                [apellido, nombre, data.dni, data.fecha_nacimiento, data.direccion || null, email || null]
+                [apellido, nombre, data.dni, fechaNac, data.direccion || null, email || null]
             );
             const alumnoId = result.insertId;
 
@@ -125,12 +126,13 @@ class AlumnoService {
             const apellido = normalizeText(data.apellido);
             const nombre = normalizeText(data.nombre);
             const email = normalizeEmail(data.email);
+            const fechaNac = data.fecha_nacimiento ? String(data.fecha_nacimiento).trim() || null : null;
 
             await connection.query(
                 `UPDATE alumnos 
                  SET apellido = ?, nombre = ?, dni = ?, fecha_nacimiento = ?, direccion = ?, email = ?, updated_at = NOW() 
                  WHERE id = ?`,
-                [apellido, nombre, data.dni, data.fecha_nacimiento, data.direccion || null, email || null, id]
+                [apellido, nombre, data.dni, fechaNac, data.direccion || null, email || null, id]
             );
 
             // Si se pasa la lista de familiares, sincronizarla
@@ -185,13 +187,29 @@ class AlumnoService {
         try {
             const { alumno_id, curso_id, anio_lectivo } = data;
 
-            // Verificar si ya está matriculado este año
-            const [inscrito] = await connection.query(
-                "SELECT id FROM inscripciones WHERE alumno_id = ? AND anio_lectivo = ?",
+            // Verificar curso destino y regla B.E.C vs T.C.A/AUX
+            const [destinoCursos] = await connection.query(
+                "SELECT id, modalidad, CONCAT(anio, '°', COALESCE(division, '')) as nombre FROM cursos WHERE id = ? AND deleted_at IS NULL",
+                [curso_id]
+            );
+            if (destinoCursos.length === 0) {
+                throw new AppError('Curso no encontrado', 404);
+            }
+            const cursoDestino = destinoCursos[0];
+
+            const [inscritos] = await connection.query(
+                `SELECT i.id, i.curso_id, c.modalidad
+                 FROM inscripciones i
+                 JOIN cursos c ON i.curso_id = c.id
+                 WHERE i.alumno_id = ? AND i.anio_lectivo = ?`,
                 [alumno_id, anio_lectivo]
             );
-            if (inscrito.length > 0) {
-                throw new AppError(`El alumno ya se encuentra matriculado en un curso para el ciclo lectivo ${anio_lectivo}`, 400);
+            if (inscritos.some(i => Number(i.curso_id) === Number(curso_id))) {
+                throw new AppError(`El alumno ya se encuentra matriculado en ese curso para el ciclo lectivo ${anio_lectivo}`, 400);
+            }
+            const normMod = (m) => String(m || '').toUpperCase().replace(/[^A-Z]/g, '');
+            if (normMod(cursoDestino.modalidad) === 'BEC' && inscritos.some(i => normMod(i.modalidad) === 'BEC')) {
+                throw new AppError(`El alumno ya se encuentra matriculado en un curso de B.E.C para el ciclo lectivo ${anio_lectivo}`, 400);
             }
 
             // Insertar inscripción
@@ -201,13 +219,7 @@ class AlumnoService {
                 [alumno_id, curso_id, anio_lectivo]
             );
             const inscripcionId = result.insertId;
-
-            // Obtener info del curso para el detalle
-            const [cursos] = await connection.query(
-                "SELECT CONCAT(anio, '°', COALESCE(division, '')) as nombre FROM cursos WHERE id = ?",
-                [curso_id]
-            );
-            const cursoNombre = cursos.length > 0 ? cursos[0].nombre : 'Desconocido';
+            const cursoNombre = cursoDestino.nombre || 'Desconocido';
 
             // Guardar movimiento
             await connection.query(
@@ -242,10 +254,10 @@ class AlumnoService {
             const cursoDestinoNombre = destinoRows.length > 0 ? destinoRows[0].nombre : 'Desconocido';
 
             if (curso_origen_id) {
-                // Actualizar la inscripción existente para este año lectivo
+                // Actualizar la inscripción específica del curso origen para este año lectivo
                 await connection.query(
-                    "UPDATE inscripciones SET curso_id = ?, updated_at = NOW() WHERE alumno_id = ? AND anio_lectivo = ?",
-                    [curso_destino_id, alumno_id, anio_lectivo]
+                    "UPDATE inscripciones SET curso_id = ?, updated_at = NOW() WHERE alumno_id = ? AND anio_lectivo = ? AND curso_id = ?",
+                    [curso_destino_id, alumno_id, anio_lectivo, curso_origen_id]
                 );
             } else {
                 // Si no tiene inscripción previa para este año, crearla directamente
