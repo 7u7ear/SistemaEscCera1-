@@ -13,8 +13,8 @@
 - [x] **Paso 1 — B.E.C (`Listado BEC 2026.xlsx`):** carga completada en DonWeb (`243` nuevos + `31` ya existentes = `274` matriculados en las `17` divisiones, `452` familiares cargados, `0` omitidos sin DNI) (2026-12-08).
 - [x] **Paso 2 — Cursos Ingresantes:** los 3 cursos de `INGRESANTES` (`B.E.C`, `AUX` y `T.C.A`) creados y agrupados en solapa propia `INGRESANTES` en Cursos y Horarios (2026-12-08).
 - [x] **Paso 3 — Ingresantes (`alumnos_bd.csv`):** carga completada en DonWeb (`70` ingresantes nuevos en `Ingresantes B.E.C` ciclo `2027`, `69` correos de tutores cargados, `0` errores) (2026-12-08).
-- [ ] **Paso 4 — T.C.A (`alumnos_bd.csv`):** importar `148` registros activos (`MATRICULA = 2026`) de los 3 turnos (`TM`, `TT`, `TN`).
-- [ ] **Paso 5 — Auxiliares (`alumnos_bd.csv`):** importar `193` registros activos (`MATRICULA = 2026`) de los 3 turnos (`TM`, `TT`, `TN`).
+- [ ] **Paso 4 — T.C.A (`alumnos_bd.csv`):** script `scripts/importar_tca_aux_2026.js --modalidad=TCA` listo y verificado (`148` activos `2026`, `130` contactos de urgencia); pendiente ejecutar `--apply` en DonWeb.
+- [ ] **Paso 5 — Auxiliares (`alumnos_bd.csv`):** script `scripts/importar_tca_aux_2026.js --modalidad=AUX` listo y verificado (`193` activos `2026`, `173` contactos de urgencia); pendiente ejecutar `--apply` en DonWeb.
 
 ### Ajustes para Producción Online (DonWeb)
 - [x] **Rate Limiter para uso compartido en escuela (`src/api/server.js`)**: Límite de `apiLimiter` subido a `1500` req / 15 min por IP con respuesta JSON estándar (2026-12-01).
