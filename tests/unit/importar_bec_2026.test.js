@@ -16,10 +16,12 @@ describe('importar_bec_2026 helpers', () => {
     expect(parseNumericString('Carolina Benitez')).toBe('');
   });
 
-  it('parseExcelOrTextDate soporta serial Excel y formatos DD/MM/YYYY y YYYY-MM-DD', () => {
+  it('parseExcelOrTextDate soporta serial Excel y formatos DD/MM/YYYY, M/D/0009 y YYYY-MM-DD', () => {
     expect(parseExcelOrTextDate('41450.0')).toBe('2013-06-25');
     expect(parseExcelOrTextDate('10/08/1981')).toBe('1981-08-10');
+    expect(parseExcelOrTextDate('3/20/0009')).toBe('2009-03-20');
     expect(parseExcelOrTextDate('2012-05-10')).toBe('2012-05-10');
+    expect(parseExcelOrTextDate('31/02/2010')).toBeNull();
     expect(parseExcelOrTextDate('')).toBeNull();
   });
 

@@ -210,6 +210,14 @@ function parseNumericString(raw) {
     return str.replace(/\D/g, '');
 }
 
+function isValidYmd(yearNum, monthNum, dayNum) {
+    if (yearNum < 1930 || yearNum > 2026 || monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) {
+        return false;
+    }
+    const dt = new Date(Date.UTC(yearNum, monthNum - 1, dayNum));
+    return dt.getUTCFullYear() === yearNum && (dt.getUTCMonth() + 1) === monthNum && dt.getUTCDate() === dayNum;
+}
+
 function parseExcelOrTextDate(raw) {
     if (!raw) {return null;}
     const str = String(raw).trim();
@@ -225,19 +233,30 @@ function parseExcelOrTextDate(raw) {
         return null;
     }
 
-    // DD/MM/YYYY o DD-MM-YYYY
+    // D/M/YYYY, M/D/YYYY o DD-MM-YY(YY)
     const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/.exec(str);
     if (dmy) {
-        const day = dmy[1].padStart(2, '0');
-        const month = dmy[2].padStart(2, '0');
-        let year = dmy[3];
-        if (year.length === 2) {year = Number(year) > 30 ? `19${year}` : `20${year}`;}
-        return `${year}-${month}-${day}`;
+        let dayNum = parseInt(dmy[1], 10);
+        let monthNum = parseInt(dmy[2], 10);
+        if (monthNum > 12 && dayNum >= 1 && dayNum <= 12) {
+            const tmp = dayNum;
+            dayNum = monthNum;
+            monthNum = tmp;
+        }
+        let yearNum = parseInt(dmy[3], 10);
+        if (yearNum < 100) {
+            yearNum = yearNum > 30 ? 1900 + yearNum : 2000 + yearNum;
+        }
+        if (!isValidYmd(yearNum, monthNum, dayNum)) {return null;}
+        return `${String(yearNum).padStart(4, '0')}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
     }
 
     // YYYY-MM-DD
     const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
-    if (ymd) {return str;}
+    if (ymd) {
+        const y = parseInt(ymd[1], 10), m = parseInt(ymd[2], 10), d = parseInt(ymd[3], 10);
+        return isValidYmd(y, m, d) ? str : null;
+    }
 
     return null;
 }
@@ -373,15 +392,18 @@ async function main() {
         // Verificar columnas necesarias en BD
         const [colCheck] = await db.query("SHOW COLUMNS FROM alumnos LIKE 'fecha_nacimiento'");
         const fechaNullable = colCheck[0] && colCheck[0].Null === 'YES';
+        const [famColCheck] = await db.query("SHOW COLUMNS FROM familiares LIKE 'dni'");
+        const famDniNullable = famColCheck[0] && famColCheck[0].Null === 'YES';
         const [famIdx] = await db.query("SHOW INDEX FROM familiares WHERE Column_name = 'dni' AND Non_unique = 0");
         const famDniIsUnique = famIdx.length > 0;
 
-        if (!fechaNullable || famDniIsUnique) {
+        if (!fechaNullable || !famDniNullable || famDniIsUnique) {
             console.log('⚠️  ATENCIÓN: Estado previo de estructura BD:');
             if (!fechaNullable) {console.log('   - alumnos.fecha_nacimiento todavía es NOT NULL (ejecutar migración 2026_12_08)');}
+            if (!famDniNullable) {console.log('   - familiares.dni todavía es NOT NULL (ejecutar migración 2026_12_08_familiares_dni_nullable.sql)');}
             if (famDniIsUnique) {console.log('   - familiares.dni todavía tiene índice UNIQUE (ejecutar migración 2026_12_08)');}
             if (apply) {
-                console.error('❌ Ejecutá primero la migración SQL 2026_12_08_alumnos_fecha_nac_nullable_y_familiares_idx.sql antes de correr --apply.');
+                console.error('❌ Ejecutá primero las migraciones SQL de 2026_12_08 antes de correr --apply.');
                 await db.end();
                 process.exit(1);
             }
