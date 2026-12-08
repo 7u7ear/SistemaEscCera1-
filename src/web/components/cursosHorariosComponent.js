@@ -760,7 +760,10 @@ async function cargarCursosList() {
                 `;
 
                 cursosAnio.forEach(c => {
-                    const divStr = c.division ? `Div. ${fmtOrdinal(c.division)}` : 'Única div.';
+                    const espStr = (c.especialidad && c.especialidad.trim() !== '') ? c.especialidad.trim() : '';
+                    const divStr = c.division
+                        ? `Div. ${fmtOrdinal(c.division)}${espStr ? ` (${espStr})` : ''}`
+                        : (espStr || 'Única div.');
 
                     html += `
                         <button class="list-group-item list-group-item-action border-0 rounded mb-1 py-1 px-2 fw-semibold" 
