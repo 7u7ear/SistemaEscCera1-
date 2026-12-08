@@ -87,4 +87,52 @@ describe('AlumnoService', () => {
       expect(mockConn.rollback).toHaveBeenCalled();
     });
   });
+
+  describe('createAlumno con familiares sin DNI', () => {
+    it('debe insertar familiar con dni null cuando no se provee DNI', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn()
+          .mockResolvedValueOnce([[]])
+          .mockResolvedValueOnce([{ insertId: 77 }])
+          .mockResolvedValueOnce([{ affectedRows: 1 }])
+          .mockResolvedValueOnce([{ affectedRows: 1 }]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      const id = await AlumnoService.createAlumno({
+        apellido: 'Gomez',
+        nombre: 'Lucia',
+        dni: '48123456',
+        fecha_nacimiento: '2012-05-10',
+        familiares: [
+          {
+            parentesco: 'Madre',
+            nombre: 'Georgina',
+            apellido: 'López',
+            dni: null,
+            telefono: '15-6483-9199',
+            email: 'georgina.lopez3@bue.edu.ar'
+          }
+        ]
+      }, 2);
+
+      expect(id).toBe(77);
+      expect(mockConn.commit).toHaveBeenCalled();
+      const famInsertCall = mockConn.query.mock.calls[2];
+      expect(famInsertCall[0]).toContain('INSERT INTO familiares');
+      expect(famInsertCall[1]).toEqual([
+        'GEORGINA',
+        'LOPEZ',
+        null,
+        '15-6483-9199',
+        'georgina.lopez3@bue.edu.ar',
+        'MADRE',
+        77
+      ]);
+    });
+  });
 });

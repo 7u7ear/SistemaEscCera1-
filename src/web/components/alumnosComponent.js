@@ -154,8 +154,8 @@ function agregarFilaResponsable(fam = {}) {
                 <input type="text" class="form-control form-control-sm familiar-nombre" value="${fam.nombre || ''}" required>
             </div>
             <div class="col-md-4">
-                <label class="form-label text-muted small fw-bold mb-1">DNI *</label>
-                <input type="text" class="form-control form-control-sm familiar-dni" value="${fam.dni || ''}" required>
+                <label class="form-label text-muted small fw-bold mb-1">DNI <span class="fw-normal">(opcional)</span></label>
+                <input type="text" class="form-control form-control-sm familiar-dni" value="${fam.dni || ''}" placeholder="Opcional">
             </div>
             <div class="col-md-4">
                 <label class="form-label text-muted small fw-bold mb-1">Teléfono</label>
@@ -235,14 +235,14 @@ async function guardarAlumno() {
         const parentesco = card.querySelector(".familiar-parentesco").value;
         const apellido = card.querySelector(".familiar-apellido").value.trim();
         const nombre = card.querySelector(".familiar-nombre").value.trim();
-        const dni = card.querySelector(".familiar-dni").value.trim();
+        const dni = card.querySelector(".familiar-dni").value.trim() || null;
         const telefono = card.querySelector(".familiar-telefono").value.trim() || null;
         const email = card.querySelector(".familiar-email").value.trim() || null;
 
-        // Si se llenó cualquier dato del responsable, requerir nombre, apellido y DNI
+        // Si se llenó cualquier dato del responsable, requerir nombre y apellido
         if (dni || nombre || apellido || telefono || email) {
-            if (!nombre || !apellido || !dni) {
-                return alert(`En el responsable #${i + 1}, debe completar Nombre, Apellido y DNI.`);
+            if (!nombre || !apellido) {
+                return alert(`En el responsable #${i + 1}, debe completar Nombre y Apellido.`);
             }
             data.familiares.push({ parentesco, apellido, nombre, dni, telefono, email });
         }
@@ -328,7 +328,7 @@ function renderFichaLayout(a) {
                         </div>
                         <div class="col-md-6">
                             <p class="mb-1 small text-muted">DNI</p>
-                            <h6 class="fw-bold">${f.dni}</h6>
+                            <h6 class="fw-bold">${f.dni || '<span class="text-muted fw-normal">Sin registrar</span>'}</h6>
                         </div>
                         <div class="col-md-6 mt-2">
                             <p class="mb-1 small text-muted">Teléfono</p>

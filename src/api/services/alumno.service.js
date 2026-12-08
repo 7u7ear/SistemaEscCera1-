@@ -88,27 +88,11 @@ class AlumnoService {
             const alumnoId = result.insertId;
 
             // Insertar familiares si vienen especificados
-            const listaFamiliares = Array.isArray(data.familiares) 
-                ? data.familiares 
-                : (data.familiar && data.familiar.dni ? [data.familiar] : []);
+            const listaFamiliares = Array.isArray(data.familiares)
+                ? data.familiares
+                : (data.familiar && data.familiar.nombre && data.familiar.apellido ? [data.familiar] : []);
 
-            for (const fam of listaFamiliares) {
-                if (fam.dni && fam.nombre && fam.apellido) {
-                    await connection.query(
-                        `INSERT INTO familiares (nombre, apellido, dni, telefono, email, parentesco, alumno_id, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-                        [
-                            normalizeText(fam.nombre),
-                            normalizeText(fam.apellido),
-                            fam.dni,
-                            fam.telefono || null,
-                            normalizeEmail(fam.email) || null,
-                            normalizeText(fam.parentesco) || null,
-                            alumnoId
-                        ]
-                    );
-                }
-            }
+            await this._insertFamiliares(connection, alumnoId, listaFamiliares);
 
             // Registrar movimiento inicial
             await connection.query(
@@ -152,23 +136,7 @@ class AlumnoService {
             // Si se pasa la lista de familiares, sincronizarla
             if (Array.isArray(data.familiares)) {
                 await connection.query("DELETE FROM familiares WHERE alumno_id = ?", [id]);
-                for (const fam of data.familiares) {
-                    if (fam.dni && fam.nombre && fam.apellido) {
-                        await connection.query(
-                            `INSERT INTO familiares (nombre, apellido, dni, telefono, email, parentesco, alumno_id, created_at, updated_at)
-                             VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-                            [
-                                normalizeText(fam.nombre),
-                                normalizeText(fam.apellido),
-                                fam.dni,
-                                fam.telefono || null,
-                                normalizeEmail(fam.email) || null,
-                                normalizeText(fam.parentesco) || null,
-                                id
-                            ]
-                        );
-                    }
-                }
+                await this._insertFamiliares(connection, id, data.familiares);
             }
 
             await connection.commit();
@@ -178,6 +146,27 @@ class AlumnoService {
             throw err;
         } finally {
             connection.release();
+        }
+    }
+
+    async _insertFamiliares(connection, alumnoId, listaFamiliares) {
+        for (const fam of listaFamiliares) {
+            if (fam.nombre && fam.apellido) {
+                const famDni = fam.dni ? String(fam.dni).trim() : null;
+                await connection.query(
+                    `INSERT INTO familiares (nombre, apellido, dni, telefono, email, parentesco, alumno_id, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+                    [
+                        normalizeText(fam.nombre),
+                        normalizeText(fam.apellido),
+                        famDni || null,
+                        fam.telefono || null,
+                        normalizeEmail(fam.email) || null,
+                        normalizeText(fam.parentesco) || null,
+                        alumnoId
+                    ]
+                );
+            }
         }
     }
 

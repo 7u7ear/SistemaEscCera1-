@@ -5,7 +5,7 @@ const familiarSchema = z.object({
     parentesco: z.string().optional().nullable(),
     nombre: z.string().min(1, 'Nombre del familiar es requerido'),
     apellido: z.string().min(1, 'Apellido del familiar es requerido'),
-    dni: z.string().min(1, 'DNI del familiar es requerido'),
+    dni: z.string().optional().nullable().or(z.literal('')),
     telefono: z.string().optional().nullable(),
     email: z.string().email('Email de familiar inválido').optional().nullable().or(z.literal(''))
 });
