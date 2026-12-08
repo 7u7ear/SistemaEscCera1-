@@ -112,6 +112,67 @@
         .modal-msg.error { background: #fde8e8; color: #c0392b; display: block; }
         .modal-close { position: absolute; top: 14px; right: 18px; font-size: 22px; cursor: pointer; color: #999; }
         .modal-card { position: relative; }
+
+        @media (max-width: 900px) {
+            body {
+                padding: 16px;
+                align-items: flex-start;
+            }
+            .wrapper {
+                width: 100%;
+                max-width: 460px;
+                height: auto;
+                min-height: 0;
+                border-radius: 22px;
+                display: flex;
+                flex-direction: column;
+                margin: auto 0;
+            }
+            .toggle-box,
+            .toggle-box.right,
+            .wrapper.active .toggle-box.right {
+                position: relative;
+                width: 100%;
+                height: auto;
+                right: auto;
+                border-radius: 0;
+                padding: 24px 20px;
+                order: -1;
+            }
+            .toggle-panel,
+            .toggle-panel.toggle-left,
+            .toggle-panel.toggle-right {
+                position: relative;
+                height: auto;
+                padding: 0;
+            }
+            .toggle-panel.toggle-left { display: none; }
+            .wrapper.active .toggle-panel.toggle-left { display: flex; opacity: 1; pointer-events: auto; }
+            .wrapper.active .toggle-panel.toggle-right { display: none; }
+            .logo-img { width: 56px; margin-bottom: 10px; }
+            .toggle-panel h1 { font-size: 1.4rem; margin-bottom: 0; }
+            .toggle-panel p { font-size: 0.85rem; margin: 8px 0 14px !important; }
+            .form-box,
+            .form-box.login,
+            .form-box.register,
+            .wrapper.active .form-box.login,
+            .wrapper.active .form-box.register {
+                position: relative;
+                width: 100%;
+                height: auto;
+                left: auto;
+                right: auto;
+                transform: none;
+                padding: 26px 22px;
+            }
+            .form-box.login { display: flex; opacity: 1; }
+            .form-box.register { display: none; opacity: 0; }
+            .wrapper.active .form-box.login { display: none; opacity: 0; }
+            .wrapper.active .form-box.register { display: flex; opacity: 1; }
+            .input-box { margin: 14px 0; }
+            .modal-overlay { padding: 16px; }
+            .modal-card { padding: 24px 20px; }
+        }
     </style>
 </head>
 <body>

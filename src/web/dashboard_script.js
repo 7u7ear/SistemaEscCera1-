@@ -124,7 +124,26 @@ function aplicarPermisosSidebar() {
 // NAVEGACIÓN
 // ============================
 
+function toggleSidebarMobile() {
+    const sidebar = document.querySelector('.sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.toggle('open');
+    if (backdrop) backdrop.classList.toggle('show', isOpen);
+}
+
+function cerrarSidebarMobile() {
+    const sidebar = document.querySelector('.sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (sidebar) sidebar.classList.remove('open');
+    if (backdrop) backdrop.classList.remove('show');
+}
+
+window.toggleSidebarMobile = toggleSidebarMobile;
+window.cerrarSidebarMobile = cerrarSidebarMobile;
+
 function mostrarSeccion(seccion) {
+    cerrarSidebarMobile();
     // Si la sección corresponde a un módulo restringido, validar permiso de lectura antes de cargar
     const moduloRequerido = SECCION_MODULO_MAP[seccion];
     if (moduloRequerido && !tienePermisoModulo(moduloRequerido, 'lectura')) {
