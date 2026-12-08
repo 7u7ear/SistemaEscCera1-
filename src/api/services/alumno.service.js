@@ -244,23 +244,134 @@ class AlumnoService {
         await connection.beginTransaction();
 
         try {
+            const tipo = data.tipo || 'cambio_curso';
             const { alumno_id, curso_origen_id, curso_destino_id, anio_lectivo } = data;
 
-            // Obtener nombres de los cursos
-            const [origenRows] = await connection.query("SELECT CONCAT(anio, '°', COALESCE(division, '')) as nombre FROM cursos WHERE id = ?", [curso_origen_id]);
-            const [destinoRows] = await connection.query("SELECT CONCAT(anio, '°', COALESCE(division, '')) as nombre FROM cursos WHERE id = ?", [curso_destino_id]);
-
+            const [origenRows] = curso_origen_id
+                ? await connection.query("SELECT id, modalidad, CONCAT(anio, '°', COALESCE(division, '')) as nombre FROM cursos WHERE id = ?", [curso_origen_id])
+                : [[]];
             const cursoOrigenNombre = origenRows.length > 0 ? origenRows[0].nombre : 'Ninguno';
-            const cursoDestinoNombre = destinoRows.length > 0 ? destinoRows[0].nombre : 'Desconocido';
+
+            if (tipo === 'pase_institucion') {
+                if (curso_origen_id) {
+                    await connection.query(
+                        "DELETE FROM inscripciones WHERE alumno_id = ? AND curso_id = ? AND anio_lectivo = ?",
+                        [alumno_id, curso_origen_id, anio_lectivo]
+                    );
+                }
+                const institucion = normalizeText(data.institucion_destino);
+                const observaciones = data.observaciones ? data.observaciones.trim() : null;
+                await connection.query(
+                    `INSERT INTO alumno_movimientos (alumno_id, tipo_movimiento, fecha, detalle, usuario_id)
+                     VALUES (?, 'pase_institucion', ?, ?, ?)`,
+                    [
+                        alumno_id,
+                        data.fecha_movimiento,
+                        JSON.stringify({
+                            curso_origen_id: curso_origen_id || null,
+                            curso_origen_nombre: cursoOrigenNombre,
+                            anio_lectivo,
+                            institucion_destino: institucion,
+                            fecha_pase: data.fecha_movimiento,
+                            observaciones
+                        }),
+                        userId
+                    ]
+                );
+                await connection.commit();
+                await AuditoriaService.registrar(userId, 'PASE_INSTITUCION', 'ALUMNOS', alumno_id, {
+                    curso_origen_id,
+                    anio_lectivo,
+                    institucion_destino: institucion,
+                    fecha_pase: data.fecha_movimiento
+                });
+                return;
+            }
+
+            if (tipo === 'baja') {
+                if (curso_origen_id) {
+                    await connection.query(
+                        "DELETE FROM inscripciones WHERE alumno_id = ? AND curso_id = ? AND anio_lectivo = ?",
+                        [alumno_id, curso_origen_id, anio_lectivo]
+                    );
+                }
+                const observaciones = data.observaciones.trim();
+                const fechaBaja = data.fecha_movimiento || null;
+                if (fechaBaja) {
+                    await connection.query(
+                        `INSERT INTO alumno_movimientos (alumno_id, tipo_movimiento, fecha, detalle, usuario_id)
+                         VALUES (?, 'baja_inscripcion', ?, ?, ?)`,
+                        [
+                            alumno_id,
+                            fechaBaja,
+                            JSON.stringify({
+                                curso_id: curso_origen_id || null,
+                                curso_nombre: cursoOrigenNombre,
+                                anio_lectivo,
+                                observaciones,
+                                fecha_baja: fechaBaja
+                            }),
+                            userId
+                        ]
+                    );
+                } else {
+                    await connection.query(
+                        `INSERT INTO alumno_movimientos (alumno_id, tipo_movimiento, fecha, detalle, usuario_id)
+                         VALUES (?, 'baja_inscripcion', CURDATE(), ?, ?)`,
+                        [
+                            alumno_id,
+                            JSON.stringify({
+                                curso_id: curso_origen_id || null,
+                                curso_nombre: cursoOrigenNombre,
+                                anio_lectivo,
+                                observaciones
+                            }),
+                            userId
+                        ]
+                    );
+                }
+                await connection.commit();
+                await AuditoriaService.registrar(userId, 'BAJA_MATRICULA', 'ALUMNOS', alumno_id, {
+                    curso_id: curso_origen_id || null,
+                    anio_lectivo,
+                    observaciones
+                });
+                return;
+            }
+
+            // Cambio de curso interno
+            const [destinoRows] = await connection.query(
+                "SELECT id, modalidad, CONCAT(anio, '°', COALESCE(division, '')) as nombre FROM cursos WHERE id = ? AND deleted_at IS NULL",
+                [curso_destino_id]
+            );
+            if (destinoRows.length === 0) {
+                throw new AppError('Curso de destino no encontrado', 404);
+            }
+            const cursoDestino = destinoRows[0];
+            const cursoDestinoNombre = cursoDestino.nombre || 'Desconocido';
+
+            const [inscritos] = await connection.query(
+                `SELECT i.id, i.curso_id, c.modalidad
+                 FROM inscripciones i
+                 JOIN cursos c ON i.curso_id = c.id
+                 WHERE i.alumno_id = ? AND i.anio_lectivo = ?`,
+                [alumno_id, anio_lectivo]
+            );
+            const normMod = (m) => String(m || '').toUpperCase().replace(/[^A-Z]/g, '');
+            const otrosInscritos = inscritos.filter(i => !curso_origen_id || Number(i.curso_id) !== Number(curso_origen_id));
+            if (otrosInscritos.some(i => Number(i.curso_id) === Number(curso_destino_id))) {
+                throw new AppError(`El alumno ya se encuentra matriculado en el curso de destino para el ciclo ${anio_lectivo}`, 400);
+            }
+            if (normMod(cursoDestino.modalidad) === 'BEC' && otrosInscritos.some(i => normMod(i.modalidad) === 'BEC')) {
+                throw new AppError(`El alumno ya posee otra inscripción en B.E.C para el ciclo lectivo ${anio_lectivo}`, 400);
+            }
 
             if (curso_origen_id) {
-                // Actualizar la inscripción específica del curso origen para este año lectivo
                 await connection.query(
                     "UPDATE inscripciones SET curso_id = ?, updated_at = NOW() WHERE alumno_id = ? AND anio_lectivo = ? AND curso_id = ?",
                     [curso_destino_id, alumno_id, anio_lectivo, curso_origen_id]
                 );
             } else {
-                // Si no tiene inscripción previa para este año, crearla directamente
                 await connection.query(
                     `INSERT INTO inscripciones (alumno_id, curso_id, anio_lectivo, created_at, updated_at) 
                      VALUES (?, ?, ?, NOW(), NOW())`,
@@ -268,7 +379,6 @@ class AlumnoService {
                 );
             }
 
-            // Registrar movimiento de traslado/pase
             await connection.query(
                 `INSERT INTO alumno_movimientos (alumno_id, tipo_movimiento, fecha, detalle, usuario_id)
                  VALUES (?, 'pase_curso', CURDATE(), ?, ?)`,

@@ -591,13 +591,28 @@ async function abrirModalMatricular(id) {
     modalMatricular.show();
 }
 
-function buildAcordeonMatricular(cursos) {
-    const MODAL_ORDER = ['B.E.C', 'T.C.A', 'AUX'];
+function _escapeHtmlAlumno(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function renderAcordeonCursos({ containerId, accordionId, cursos, onSelectFnName, excludeCursoId = null }) {
+    const MODAL_ORDER = ['B.E.C', 'T.C.A', 'AUX', 'INGRESANTES'];
     const TURNO_ORDER = ['MAÑANA', 'TARDE', 'NOCHE'];
+    const esIngresantes = (c) => String(c.especialidad || '').trim().toUpperCase().startsWith('INGRESANTE');
+
+    const cursosFiltrados = excludeCursoId
+        ? cursos.filter(c => Number(c.id) !== Number(excludeCursoId))
+        : cursos;
 
     const grouped = {};
-    cursos.forEach(c => {
-        const mod = c.modalidad || 'SIN MODALIDAD';
+    cursosFiltrados.forEach(c => {
+        const mod = esIngresantes(c) ? 'INGRESANTES' : (c.modalidad || 'SIN MODALIDAD');
         if (!grouped[mod]) grouped[mod] = [];
         grouped[mod].push(c);
     });
@@ -606,9 +621,9 @@ function buildAcordeonMatricular(cursos) {
         Object.keys(grouped).filter(m => !MODAL_ORDER.includes(m))
     );
 
-    let html = '<div class="accordion accordion-flush" id="accMat">';
+    let html = `<div class="accordion accordion-flush" id="${accordionId}">`;
     mods.forEach((mod, mi) => {
-        const collapseId = `accMat-mod-${mi}`;
+        const collapseId = `${accordionId}-mod-${mi}`;
         html += `
         <div class="accordion-item border-0">
             <h2 class="accordion-header">
@@ -620,7 +635,21 @@ function buildAcordeonMatricular(cursos) {
             <div id="${collapseId}" class="accordion-collapse collapse">
                 <div class="accordion-body p-0 ps-2">`;
 
-        if (mod === 'B.E.C') {
+        if (mod === 'INGRESANTES') {
+            const ordenIng = ['B.E.C', 'AUX', 'T.C.A'];
+            const sortedIng = [...grouped[mod]].sort((a, b) => {
+                const idxA = ordenIng.indexOf((a.modalidad || '').trim());
+                const idxB = ordenIng.indexOf((b.modalidad || '').trim());
+                return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+            });
+            sortedIng.forEach(c => {
+                const label = `Ingresantes ${c.modalidad || ''}`.trim();
+                html += `<button type="button" class="list-group-item list-group-item-action py-1 px-2 small border-0"
+                    onclick="${onSelectFnName}(${c.id}, '${label.replace(/'/g, "\\'")}', this)">
+                    ${_escapeHtmlAlumno(label)}
+                </button>`;
+            });
+        } else if (mod === 'B.E.C') {
             const byAnio = {};
             grouped[mod].forEach(c => {
                 const k = c.anio || '?';
@@ -628,7 +657,7 @@ function buildAcordeonMatricular(cursos) {
                 byAnio[k].push(c);
             });
             Object.keys(byAnio).sort().forEach((anio, ai) => {
-                const subId = `accMat-${mi}-anio-${ai}`;
+                const subId = `${accordionId}-${mi}-anio-${ai}`;
                 const cleanAnio = String(anio).trim().replace(/[°º]+$/g, '');
                 const displayAnio = cleanAnio ? `${cleanAnio}º` : anio;
                 html += `
@@ -643,9 +672,9 @@ function buildAcordeonMatricular(cursos) {
                         <div class="accordion-body p-0 ps-3">`;
                 byAnio[anio].sort((a, b) => (a.division || '').localeCompare(b.division || '')).forEach(c => {
                     const label = `${fmtOrdinal(c.anio)} ${fmtOrdinal(c.division)} ${c.especialidad || c.modalidad}`.trim().replace(/\s+/g, ' ');
-                    html += `<button class="list-group-item list-group-item-action py-1 px-2 small border-0"
-                        onclick="seleccionarCursoMatricular(${c.id}, '${label.replace(/'/g, "\\'")}')">
-                        ${label}
+                    html += `<button type="button" class="list-group-item list-group-item-action py-1 px-2 small border-0"
+                        onclick="${onSelectFnName}(${c.id}, '${label.replace(/'/g, "\\'")}', this)">
+                        ${_escapeHtmlAlumno(label)}
                     </button>`;
                 });
                 html += `</div></div></div>`;
@@ -661,7 +690,7 @@ function buildAcordeonMatricular(cursos) {
                 Object.keys(byTurno).filter(t => !TURNO_ORDER.includes(t))
             );
             turnos.forEach((turno, ti) => {
-                const subId = `accMat-${mi}-turno-${ti}`;
+                const subId = `${accordionId}-${mi}-turno-${ti}`;
                 html += `
                 <div class="accordion-item border-0">
                     <h2 class="accordion-header">
@@ -674,9 +703,9 @@ function buildAcordeonMatricular(cursos) {
                         <div class="accordion-body p-0 ps-3">`;
                 byTurno[turno].sort((a, b) => (`${a.anio}${a.division}`).localeCompare(`${b.anio}${b.division}`)).forEach(c => {
                     const label = `${fmtOrdinal(c.anio)} ${fmtOrdinal(c.division)} ${c.especialidad || c.modalidad}`.trim().replace(/\s+/g, ' ');
-                    html += `<button class="list-group-item list-group-item-action py-1 px-2 small border-0"
-                        onclick="seleccionarCursoMatricular(${c.id}, '${label.replace(/'/g, "\\'")}')">
-                        ${label}
+                    html += `<button type="button" class="list-group-item list-group-item-action py-1 px-2 small border-0"
+                        onclick="${onSelectFnName}(${c.id}, '${label.replace(/'/g, "\\'")}', this)">
+                        ${_escapeHtmlAlumno(label)}
                     </button>`;
                 });
                 html += `</div></div></div>`;
@@ -687,20 +716,27 @@ function buildAcordeonMatricular(cursos) {
     });
 
     html += '</div>';
-    document.getElementById("acordeonMatricular").innerHTML = html;
+    document.getElementById(containerId).innerHTML = html;
 }
 
-function seleccionarCursoMatricular(id, label) {
+function buildAcordeonMatricular(cursos) {
+    renderAcordeonCursos({
+        containerId: 'acordeonMatricular',
+        accordionId: 'accMat',
+        cursos,
+        onSelectFnName: 'seleccionarCursoMatricular'
+    });
+}
+
+function seleccionarCursoMatricular(id, label, btnEl) {
     document.getElementById("matricularCursoId").value = id;
-    // Highlight activo
     document.querySelectorAll("#acordeonMatricular .list-group-item").forEach(btn => {
         btn.classList.remove("active", "bg-primary", "text-white");
     });
-    event.currentTarget.classList.add("active", "bg-primary", "text-white");
-    // Panel derecho
+    if (btnEl) btnEl.classList.add("active", "bg-primary", "text-white");
     document.getElementById("cursoSeleccionadoMatricular").innerHTML = `
         <i class="bi bi-check-circle-fill text-success display-5 mb-2 d-block"></i>
-        <p class="fw-bold mb-1">${label}</p>
+        <p class="fw-bold mb-1">${_escapeHtmlAlumno(label)}</p>
         <p class="small text-muted">Curso seleccionado</p>`;
 }
 
@@ -755,27 +791,90 @@ async function confirmarDesinscripcion(alumnoId, cursoId, anioLectivo) {
     }
 }
 
-// --- TRASLADOS / PASES ---
+// --- TRASLADOS / PASES / BAJAS ---
+function _renderAcordeonTrasladar(excludeCursoId) {
+    document.getElementById("trasladarCursoDestinoId").value = "";
+    document.getElementById("cursoSeleccionadoTrasladar").innerHTML = `
+        <i class="bi bi-arrow-left-circle display-5 mb-2 d-block"></i>
+        <p class="small">Seleccione un curso del menú</p>`;
+    renderAcordeonCursos({
+        containerId: 'acordeonTrasladar',
+        accordionId: 'accTras',
+        cursos: trasladarCursosCache,
+        onSelectFnName: 'seleccionarCursoTrasladar',
+        excludeCursoId
+    });
+}
+
+function seleccionarCursoTrasladar(id, label, btnEl) {
+    document.getElementById("trasladarCursoDestinoId").value = id;
+    document.querySelectorAll("#acordeonTrasladar .list-group-item").forEach(btn => {
+        btn.classList.remove("active", "bg-primary", "text-white");
+    });
+    if (btnEl) btnEl.classList.add("active", "bg-primary", "text-white");
+    document.getElementById("cursoSeleccionadoTrasladar").innerHTML = `
+        <i class="bi bi-check-circle-fill text-success display-5 mb-2 d-block"></i>
+        <p class="fw-bold mb-1">${_escapeHtmlAlumno(label)}</p>
+        <p class="small text-muted">Curso de destino seleccionado</p>`;
+}
+window.seleccionarCursoTrasladar = seleccionarCursoTrasladar;
+
+function onCambioCursoOrigenTraslado() {
+    const sel = document.getElementById("trasladarCursoOrigenSelect");
+    const origenId = sel ? sel.value : '';
+    document.getElementById("trasladarCursoOrigenId").value = origenId;
+    _renderAcordeonTrasladar(origenId || null);
+}
+window.onCambioCursoOrigenTraslado = onCambioCursoOrigenTraslado;
+
+function onCambioTipoTraslado() {
+    const tipo = document.getElementById("trasladarTipo").value;
+    document.getElementById("bloqueTrasladarCambioCurso").classList.toggle("d-none", tipo !== "cambio_curso");
+    document.getElementById("bloqueTrasladarPaseInstitucion").classList.toggle("d-none", tipo !== "pase_institucion");
+    document.getElementById("bloqueTrasladarBaja").classList.toggle("d-none", tipo !== "baja");
+
+    const btn = document.getElementById("btnConfirmarTraslado");
+    if (btn) {
+        if (tipo === "pase_institucion") {
+            btn.textContent = "Registrar Pase";
+            btn.className = "btn btn-warning px-4 fw-bold shadow-sm";
+        } else if (tipo === "baja") {
+            btn.textContent = "Confirmar Baja";
+            btn.className = "btn btn-danger px-4 fw-bold shadow-sm";
+        } else {
+            btn.textContent = "Confirmar Pase";
+            btn.className = "btn btn-primary px-4 fw-bold shadow-sm";
+        }
+    }
+}
+window.onCambioTipoTraslado = onCambioTipoTraslado;
+
 function actualizarOrigenTraslado() {
     if (!trasladarAlumnoData) return;
     const cicloSel = parseInt(document.getElementById("trasladarCiclo").value, 10);
-    const inscripCiclo = (trasladarAlumnoData.inscripciones || []).find(i => Number(i.anio_lectivo) === cicloSel);
+    const inscripcionesCiclo = (trasladarAlumnoData.inscripciones || []).filter(i => Number(i.anio_lectivo) === cicloSel);
+    const container = document.getElementById("trasladarCursoOrigenContainer");
 
-    if (inscripCiclo) {
-        document.getElementById("trasladarCursoOrigenId").value = inscripCiclo.curso_id;
-        document.getElementById("trasladarCursoOrigenDisplay").value = formatCursoCompleto(inscripCiclo);
+    let origenIdActual = null;
+    if (inscripcionesCiclo.length > 1) {
+        let selHtml = `<select id="trasladarCursoOrigenSelect" class="form-select fw-semibold" onchange="onCambioCursoOrigenTraslado()">`;
+        inscripcionesCiclo.forEach((insc, idx) => {
+            if (idx === 0) origenIdActual = insc.curso_id;
+            selHtml += `<option value="${insc.curso_id}">${_escapeHtmlAlumno(formatCursoCompleto(insc))}</option>`;
+        });
+        selHtml += `</select>`;
+        container.innerHTML = selHtml;
+        document.getElementById("trasladarCursoOrigenId").value = origenIdActual;
+    } else if (inscripcionesCiclo.length === 1) {
+        origenIdActual = inscripcionesCiclo[0].curso_id;
+        container.innerHTML = `<input type="text" id="trasladarCursoOrigenDisplay" class="form-control text-muted" readonly value="${_escapeHtmlAlumno(formatCursoCompleto(inscripcionesCiclo[0]))}">`;
+        document.getElementById("trasladarCursoOrigenId").value = origenIdActual;
     } else {
+        container.innerHTML = `<input type="text" id="trasladarCursoOrigenDisplay" class="form-control text-muted" readonly value="No Inscripto en Ciclo ${cicloSel}">`;
         document.getElementById("trasladarCursoOrigenId").value = "";
-        document.getElementById("trasladarCursoOrigenDisplay").value = `No Inscripto en Ciclo ${cicloSel}`;
     }
 
-    let options = '<option value="">-- Seleccione Curso Destino --</option>';
-    trasladarCursosCache.forEach(c => {
-        if (!inscripCiclo || c.id !== inscripCiclo.curso_id) {
-            options += `<option value="${c.id}">${formatCursoCompleto(c)}</option>`;
-        }
-    });
-    document.getElementById("trasladarCursoDestinoId").innerHTML = options;
+    _renderAcordeonTrasladar(origenIdActual);
 }
 window.actualizarOrigenTraslado = actualizarOrigenTraslado;
 
@@ -792,6 +891,14 @@ async function abrirModalTrasladar(id) {
 
     document.getElementById("trasladarAlumnoId").value = a.id;
     document.getElementById("trasladarAlumnoNombre").innerText = `${a.apellido}, ${a.nombre}`;
+    document.getElementById("trasladarTipo").value = "cambio_curso";
+
+    const hoy = new Date().toISOString().split('T')[0];
+    document.getElementById("trasladarInstitucion").value = "";
+    document.getElementById("trasladarFechaPase").value = hoy;
+    document.getElementById("trasladarObsPase").value = "";
+    document.getElementById("trasladarFechaBaja").value = hoy;
+    document.getElementById("trasladarObservacionesBaja").value = "";
 
     const anioActual = new Date().getFullYear();
     const cicloSelect = document.getElementById("trasladarCiclo");
@@ -801,19 +908,44 @@ async function abrirModalTrasladar(id) {
     }
     cicloSelect.innerHTML = optsCiclo;
 
+    onCambioTipoTraslado();
     actualizarOrigenTraslado();
     modalTrasladar.show();
 }
 
 async function guardarTraslado() {
+    const tipo = document.getElementById("trasladarTipo").value;
+    const alumnoId = parseInt(document.getElementById("trasladarAlumnoId").value, 10);
+    const cursoOrigenVal = document.getElementById("trasladarCursoOrigenId").value;
+    const anioLectivo = parseInt(document.getElementById("trasladarCiclo").value, 10);
+
     const data = {
-        alumno_id: parseInt(document.getElementById("trasladarAlumnoId").value),
-        curso_origen_id: document.getElementById("trasladarCursoOrigenId").value ? parseInt(document.getElementById("trasladarCursoOrigenId").value) : null,
-        curso_destino_id: parseInt(document.getElementById("trasladarCursoDestinoId").value),
-        anio_lectivo: parseInt(document.getElementById("trasladarCiclo").value)
+        tipo,
+        alumno_id: alumnoId,
+        curso_origen_id: cursoOrigenVal ? parseInt(cursoOrigenVal, 10) : null,
+        anio_lectivo: anioLectivo
     };
 
-    if (!data.curso_destino_id) return alert("Seleccione el curso de destino");
+    if (tipo === "cambio_curso") {
+        const destinoVal = document.getElementById("trasladarCursoDestinoId").value;
+        if (!destinoVal) return alert("Seleccione el curso de destino");
+        data.curso_destino_id = parseInt(destinoVal, 10);
+    } else if (tipo === "pase_institucion") {
+        const inst = document.getElementById("trasladarInstitucion").value.trim();
+        const fecha = document.getElementById("trasladarFechaPase").value;
+        const obs = document.getElementById("trasladarObsPase").value.trim();
+        if (!inst) return alert("Indique a qué institución se fue de pase");
+        if (!fecha) return alert("Indique la fecha del pase");
+        data.institucion_destino = inst;
+        data.fecha_movimiento = fecha;
+        data.observaciones = obs || null;
+    } else if (tipo === "baja") {
+        const obs = document.getElementById("trasladarObservacionesBaja").value.trim();
+        const fecha = document.getElementById("trasladarFechaBaja").value;
+        if (!obs) return alert("Ingrese observaciones o motivo para registrar la baja");
+        data.observaciones = obs;
+        if (fecha) data.fecha_movimiento = fecha;
+    }
 
     const res = await api.post("/api/v1/alumnos/trasladar", data);
     if (res.ok) {
@@ -849,20 +981,35 @@ async function verBitacoraAlumno(id) {
             if (m.tipo_movimiento === 'alta') badgeClass = 'bg-success';
             if (m.tipo_movimiento === 'matriculacion') badgeClass = 'bg-primary';
             if (m.tipo_movimiento === 'pase_curso') badgeClass = 'bg-warning text-dark';
+            if (m.tipo_movimiento === 'pase_institucion') badgeClass = 'bg-info text-dark';
             if (m.tipo_movimiento === 'baja_inscripcion') badgeClass = 'bg-danger';
 
             let detalleStr = '';
             try {
-                const det = m.detalle;
-                if (det.curso_nombre) {
-                    detalleStr = `Curso: <strong>${det.curso_nombre}</strong> (Ciclo ${det.anio_lectivo})`;
+                const det = typeof m.detalle === 'string' ? JSON.parse(m.detalle) : (m.detalle || {});
+                if (m.tipo_movimiento === 'pase_institucion') {
+                    const origenTxt = det.curso_origen_nombre && det.curso_origen_nombre !== 'Ninguno'
+                        ? ` desde <strong>${_escapeHtmlAlumno(det.curso_origen_nombre)}</strong>`
+                        : '';
+                    const fechaTxt = det.fecha_pase ? ` | Fecha: <strong>${_escapeHtmlAlumno(formatFechaDisplay(det.fecha_pase))}</strong>` : '';
+                    const obsTxt = det.observaciones ? `<br><span class="text-muted small">Obs.: ${_escapeHtmlAlumno(det.observaciones)}</span>` : '';
+                    detalleStr = `Pase a institución <strong>${_escapeHtmlAlumno(det.institucion_destino || '-')}</strong>${origenTxt} (Ciclo ${det.anio_lectivo || '-'})${fechaTxt}${obsTxt}`;
+                } else if (m.tipo_movimiento === 'baja_inscripcion') {
+                    const cursoTxt = det.curso_nombre && det.curso_nombre !== 'Ninguno'
+                        ? `Curso: <strong>${_escapeHtmlAlumno(det.curso_nombre)}</strong> `
+                        : '';
+                    const fechaTxt = det.fecha_baja ? ` | Fecha: <strong>${_escapeHtmlAlumno(formatFechaDisplay(det.fecha_baja))}</strong>` : '';
+                    const obsTxt = det.observaciones ? `<br><span class="text-muted small">Observaciones: ${_escapeHtmlAlumno(det.observaciones)}</span>` : '';
+                    detalleStr = `Baja ${cursoTxt}(Ciclo ${det.anio_lectivo || '-'})${fechaTxt}${obsTxt}`;
                 } else if (det.curso_origen_nombre && det.curso_destino_nombre) {
-                    detalleStr = `Traslado de <strong>${det.curso_origen_nombre}</strong> a <strong>${det.curso_destino_nombre}</strong>`;
+                    detalleStr = `Traslado de <strong>${_escapeHtmlAlumno(det.curso_origen_nombre)}</strong> a <strong>${_escapeHtmlAlumno(det.curso_destino_nombre)}</strong>`;
+                } else if (det.curso_nombre) {
+                    detalleStr = `Curso: <strong>${_escapeHtmlAlumno(det.curso_nombre)}</strong> (Ciclo ${det.anio_lectivo})`;
                 } else {
-                    detalleStr = det.detalle || '';
+                    detalleStr = _escapeHtmlAlumno(det.detalle || '');
                 }
             } catch (e) {
-                detalleStr = m.detalle || '';
+                detalleStr = _escapeHtmlAlumno(m.detalle || '');
             }
 
             html += `

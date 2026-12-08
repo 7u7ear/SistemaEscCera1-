@@ -609,34 +609,96 @@
 
 <!-- MODAL TRASLADAR / PASE DE CURSO -->
 <div class="modal fade" id="modalTrasladar" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-lg">
     <div class="modal-content border-0 shadow-lg">
       <div class="modal-header border-0 bg-primary text-white">
-        <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right"></i> Pase de Curso (Traslado)</h5>
+        <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right"></i> Pase / Baja de Curso</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-4">
         <input type="hidden" id="trasladarAlumnoId">
         <input type="hidden" id="trasladarCursoOrigenId">
-        <div class="mb-3">
-            <label class="form-label text-muted small d-block">Estudiante</label>
-            <h6 class="fw-bold text-dark" id="trasladarAlumnoNombre">-</h6>
+        <input type="hidden" id="trasladarCursoDestinoId">
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-5">
+                <label class="form-label text-muted small d-block">Estudiante</label>
+                <h6 class="fw-bold text-dark" id="trasladarAlumnoNombre">-</h6>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Año Lectivo</label>
+                <select id="trasladarCiclo" class="form-select fw-bold" onchange="actualizarOrigenTraslado()"></select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label text-muted small fw-bold">Tipo de Movimiento</label>
+                <select id="trasladarTipo" class="form-select fw-bold" onchange="onCambioTipoTraslado()">
+                    <option value="cambio_curso">Cambio de Curso (interno)</option>
+                    <option value="pase_institucion">Pase a otra Institución</option>
+                    <option value="baja">Baja</option>
+                </select>
+            </div>
         </div>
-        <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Año Lectivo</label>
-            <select id="trasladarCiclo" class="form-select fw-bold" onchange="actualizarOrigenTraslado()"></select>
-        </div>
+
         <div class="mb-3">
             <label class="form-label text-muted small fw-bold">Curso Origen</label>
-            <input type="text" id="trasladarCursoOrigenDisplay" class="form-control text-muted" readonly>
+            <div id="trasladarCursoOrigenContainer">
+                <input type="text" id="trasladarCursoOrigenDisplay" class="form-control text-muted" readonly>
+            </div>
         </div>
-        <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Curso Destino</label>
-            <select id="trasladarCursoDestinoId" class="form-select"></select>
+
+        <!-- Opción 1: Cambio de Curso Interno con Acordeón tipo Matriculación -->
+        <div id="bloqueTrasladarCambioCurso">
+            <hr class="my-2">
+            <label class="form-label text-muted small fw-bold mb-2">Seleccione el Curso Destino</label>
+            <div class="row g-0" style="min-height: 260px;">
+                <div class="col-md-5 border-end pe-2" style="max-height: 260px; overflow-y: auto;">
+                    <div id="acordeonTrasladar"></div>
+                </div>
+                <div class="col-md-7 ps-3 d-flex flex-column justify-content-center">
+                    <div id="cursoSeleccionadoTrasladar" class="text-center text-muted p-3">
+                        <i class="bi bi-arrow-left-circle display-5 mb-2 d-block"></i>
+                        <p class="small">Seleccione un curso del menú</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Opción 2: Pase a otra Institución -->
+        <div id="bloqueTrasladarPaseInstitucion" class="d-none">
+            <hr class="my-2">
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="form-label text-muted small fw-bold">Institución de Destino *</label>
+                    <input type="text" id="trasladarInstitucion" class="form-control" placeholder="Ej: E.E.M. Nº 5 / Escuela de Cerámica...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label text-muted small fw-bold">Fecha del Pase *</label>
+                    <input type="date" id="trasladarFechaPase" class="form-control">
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label text-muted small fw-bold">Observaciones (opcional)</label>
+                    <textarea id="trasladarObsPase" class="form-control" rows="2" placeholder="Detalle adicional del pase..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Opción 3: Baja -->
+        <div id="bloqueTrasladarBaja" class="d-none">
+            <hr class="my-2">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label text-muted small fw-bold">Fecha de Baja</label>
+                    <input type="date" id="trasladarFechaBaja" class="form-control">
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label text-muted small fw-bold">Observaciones / Motivo de Baja *</label>
+                    <textarea id="trasladarObservacionesBaja" class="form-control" rows="3" placeholder="Ingrese motivo u observaciones de la baja..."></textarea>
+                </div>
+            </div>
         </div>
       </div>
       <div class="modal-footer border-0">
-        <button class="btn btn-primary px-4 fw-bold shadow-sm" onclick="guardarTraslado()">Confirmar Pase</button>
+        <button id="btnConfirmarTraslado" class="btn btn-primary px-4 fw-bold shadow-sm" onclick="guardarTraslado()">Confirmar Pase</button>
         <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
       </div>
     </div>

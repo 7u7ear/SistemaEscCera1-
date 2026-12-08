@@ -86,7 +86,12 @@ class AlumnoController {
         try {
             const validated = paseCursoSchema.parse(req.body);
             await AlumnoService.trasladarAlumno(validated, req.user.id);
-            res.json({ message: 'Pase de curso realizado correctamente' });
+            const msgs = {
+                cambio_curso: 'Pase de curso realizado correctamente',
+                pase_institucion: 'Pase a otra institución registrado correctamente',
+                baja: 'Baja registrada correctamente'
+            };
+            res.json({ message: msgs[validated.tipo] || 'Movimiento registrado correctamente' });
         } catch (err) {
             next(err);
         }

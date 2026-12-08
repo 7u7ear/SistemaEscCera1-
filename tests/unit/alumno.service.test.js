@@ -156,4 +156,74 @@ describe('AlumnoService', () => {
       ]);
     });
   });
+
+  describe('trasladarAlumno (cambio de curso, pase a institución y baja)', () => {
+    it('debe registrar pase_institucion con institución y fecha, y desinscribir del curso origen', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn()
+          .mockResolvedValueOnce([[{ id: 1, modalidad: 'B.E.C', nombre: '1º1º' }]])
+          .mockResolvedValueOnce([{ affectedRows: 1 }])
+          .mockResolvedValueOnce([{ insertId: 90 }]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      await AlumnoService.trasladarAlumno({
+        tipo: 'pase_institucion',
+        alumno_id: 10,
+        curso_origen_id: 1,
+        anio_lectivo: 2026,
+        institucion_destino: 'Escuela Técnica N° 5',
+        fecha_movimiento: '2026-06-15'
+      }, 2);
+
+      expect(mockConn.query.mock.calls[1][0]).toContain('DELETE FROM inscripciones');
+      expect(mockConn.query.mock.calls[2][0]).toContain("'pase_institucion'");
+      expect(mockConn.commit).toHaveBeenCalled();
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(
+        2,
+        'PASE_INSTITUCION',
+        'ALUMNOS',
+        10,
+        expect.objectContaining({ institucion_destino: 'ESCUELA TECNICA N° 5', fecha_pase: '2026-06-15' })
+      );
+    });
+
+    it('debe registrar baja con observaciones y desinscribir del curso origen', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn()
+          .mockResolvedValueOnce([[{ id: 2, modalidad: 'AUX', nombre: '1º' }]])
+          .mockResolvedValueOnce([{ affectedRows: 1 }])
+          .mockResolvedValueOnce([{ insertId: 91 }]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      await AlumnoService.trasladarAlumno({
+        tipo: 'baja',
+        alumno_id: 10,
+        curso_origen_id: 2,
+        anio_lectivo: 2026,
+        observaciones: 'Abandono por cambio de domicilio',
+        fecha_movimiento: '2026-07-01'
+      }, 2);
+
+      expect(mockConn.query.mock.calls[1][0]).toContain('DELETE FROM inscripciones');
+      expect(mockConn.query.mock.calls[2][0]).toContain("'baja_inscripcion'");
+      expect(mockConn.commit).toHaveBeenCalled();
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(
+        2,
+        'BAJA_MATRICULA',
+        'ALUMNOS',
+        10,
+        expect.objectContaining({ observaciones: 'Abandono por cambio de domicilio' })
+      );
+    });
+  });
 });

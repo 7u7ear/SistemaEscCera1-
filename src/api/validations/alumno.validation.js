@@ -38,10 +38,54 @@ const inscribirAlumnoSchema = z.object({
 });
 
 const paseCursoSchema = z.object({
+    tipo: z.enum(['cambio_curso', 'pase_institucion', 'baja']).optional().default('cambio_curso'),
     alumno_id: z.union([z.string(), z.number()]),
     curso_origen_id: z.union([z.string(), z.number()]).optional().nullable(),
-    curso_destino_id: z.union([z.string(), z.number()]),
-    anio_lectivo: z.number().int().min(2000).max(2100)
+    curso_destino_id: z.union([z.string(), z.number()]).optional().nullable(),
+    anio_lectivo: z.number().int().min(2000).max(2100),
+    institucion_destino: z.string().trim().max(191).optional().nullable(),
+    fecha_movimiento: z.string().trim().optional().nullable(),
+    observaciones: z.string().trim().max(500).optional().nullable()
+}).superRefine((data, ctx) => {
+    if (data.tipo === 'cambio_curso' && !data.curso_destino_id) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Debe seleccionar el curso de destino',
+            path: ['curso_destino_id']
+        });
+    }
+    if (data.tipo === 'pase_institucion') {
+        if (!data.institucion_destino || !data.institucion_destino.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Debe indicar la institución de destino',
+                path: ['institucion_destino']
+            });
+        }
+        if (!data.fecha_movimiento || !/^\d{4}-\d{2}-\d{2}$/.test(data.fecha_movimiento)) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Debe indicar una fecha válida para el pase',
+                path: ['fecha_movimiento']
+            });
+        }
+    }
+    if (data.tipo === 'baja') {
+        if (!data.observaciones || !data.observaciones.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Debe ingresar observaciones para registrar la baja',
+                path: ['observaciones']
+            });
+        }
+        if (data.fecha_movimiento && !/^\d{4}-\d{2}-\d{2}$/.test(data.fecha_movimiento)) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'La fecha de baja no es válida',
+                path: ['fecha_movimiento']
+            });
+        }
+    }
 });
 
 const materiasAdeudadasSchema = z.object({
