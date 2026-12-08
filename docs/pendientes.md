@@ -1,11 +1,20 @@
 # Tareas Pendientes — Sistema Escolar CERA 1
 
-> Última actualización: 2026-12-05
+> Última actualización: 2026-12-08
 > Este documento es la fuente de verdad del estado del proyecto. Leerlo al inicio de cada sesión.
 
 ---
 
 ## 🔴 ALTA PRIORIDAD — Próximos Desarrollos
+
+### Carga Masiva de Estudiantes, Adultos Responsables y Matriculación 2026
+- [x] Permitir `familiares.dni` opcional (`NULL`) en BD (`2026_12_08_familiares_dni_nullable.sql`), API y UI (2026-12-08).
+- [ ] **Preparación previa en BD y reglas:** hacer `alumnos.fecha_nacimiento` opcional (`NULL`), cambiar índice `familiares_dni_unique` a índice común para permitir hermanos con mismo adulto responsable, y ajustar regla de matriculación (máximo `1` curso `B.E.C` por año lectivo; múltiples permitidos en `T.C.A` / `AUX`).
+- [ ] **Paso 1 — B.E.C (`Listado BEC 2026.xlsx`):** importar `275` alumnos, adultos responsables y matriculación `2026` en las `17` divisiones (`1°1°` a `5°3°`), completando solo datos faltantes si el DNI ya existe en la BD (sin pisar datos cargados manualmente).
+- [ ] **Paso 2 — Cursos Ingresantes:** crear los 3 cursos de `INGRESANTES` por separado (`B.E.C`, `AUX` y `T.C.A`).
+- [ ] **Paso 3 — Ingresantes (`alumnos_bd.csv`):** importar los `70` ingresantes (`1º BEC`) en `INGRESANTES B.E.C` (definir ciclo lectivo `2026`).
+- [ ] **Paso 4 — T.C.A (`alumnos_bd.csv`):** importar `148` registros activos (`MATRICULA = 2026`) de los 3 turnos (`TM`, `TT`, `TN`).
+- [ ] **Paso 5 — Auxiliares (`alumnos_bd.csv`):** importar `193` registros activos (`MATRICULA = 2026`) de los 3 turnos (`TM`, `TT`, `TN`).
 
 ### Ajustes para Producción Online (DonWeb)
 - [x] **Rate Limiter para uso compartido en escuela (`src/api/server.js`)**: Límite de `apiLimiter` subido a `1500` req / 15 min por IP con respuesta JSON estándar (2026-12-01).
