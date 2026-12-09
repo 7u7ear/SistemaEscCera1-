@@ -222,6 +222,7 @@ async function cargarUsuario() {
 
     // Aplicar filtrado dinámico del menú según permisos de lectura/edición
     aplicarPermisosSidebar();
+    iniciarMonitorInactividad();
 
     verInicio();
 }
@@ -250,9 +251,113 @@ async function verCargosDocente(id) {
     modalVerCargos.show();
 }
 
-async function logout() {
-    await api.post("/api/v1/usuarios/logout");
+const INACTIVITY_LIMIT_MS = 15 * 60 * 1000; // 15 minutos
+const INACTIVITY_WARNING_MS = 14 * 60 * 1000; // Aviso 1 minuto antes
+const LAST_ACTIVITY_KEY = 'lastActivityAt';
+let _inactivityTimerId = null;
+let _lastActivityWrite = 0;
+
+function _ocultarAvisoInactividad() {
+    const banner = document.getElementById('inactivityWarningBanner');
+    if (banner) banner.remove();
+}
+
+function _mostrarAvisoInactividad(segundosRestantes) {
+    let banner = document.getElementById('inactivityWarningBanner');
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'inactivityWarningBanner';
+        banner.className = 'alert alert-warning shadow-lg border-warning position-fixed bottom-0 end-0 m-3 no-print';
+        banner.style.zIndex = '2000';
+        banner.style.maxWidth = '380px';
+        document.body.appendChild(banner);
+    }
+    banner.innerHTML = `
+        <div class="d-flex align-items-start gap-2">
+            <i class="bi bi-clock-history fs-5 text-warning-emphasis"></i>
+            <div class="small">
+                <strong>Inactividad detectada:</strong> tu sesión se cerrará en <strong>${segundosRestantes}s</strong>.<br>
+                Mové el mouse o presioná una tecla para continuar.
+            </div>
+        </div>
+    `;
+}
+
+function _registrarActividadUsuario() {
+    const now = Date.now();
+    _ocultarAvisoInactividad();
+    if (now - _lastActivityWrite < 3000) return;
+    _lastActivityWrite = now;
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+}
+
+function _cerrarSesionPorInactividad() {
+    if (_inactivityTimerId) {
+        clearInterval(_inactivityTimerId);
+        _inactivityTimerId = null;
+    }
     localStorage.removeItem('token');
-    window.location.href = "login.html";
+    localStorage.removeItem('user_nombre');
+    localStorage.removeItem('user_perfil');
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+    window.location.href = 'login.html?reason=inactivity';
+}
+
+function _verificarInactividad() {
+    if (!localStorage.getItem('token')) {
+        _cerrarSesionPorInactividad();
+        return;
+    }
+    const last = parseInt(localStorage.getItem(LAST_ACTIVITY_KEY) || String(Date.now()), 10);
+    const elapsed = Date.now() - last;
+    if (elapsed >= INACTIVITY_LIMIT_MS) {
+        _cerrarSesionPorInactividad();
+        return;
+    }
+    if (elapsed >= INACTIVITY_WARNING_MS) {
+        const restantes = Math.max(1, Math.ceil((INACTIVITY_LIMIT_MS - elapsed) / 1000));
+        _mostrarAvisoInactividad(restantes);
+    } else {
+        _ocultarAvisoInactividad();
+    }
+}
+
+function iniciarMonitorInactividad() {
+    if (_inactivityTimerId) return;
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+    _lastActivityWrite = Date.now();
+
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'].forEach(evt => {
+        window.addEventListener(evt, _registrarActividadUsuario, { passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) _verificarInactividad();
+    });
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'token' && !e.newValue) {
+            window.location.href = 'login.html';
+        }
+        if (e.key === LAST_ACTIVITY_KEY && e.newValue) {
+            _ocultarAvisoInactividad();
+        }
+    });
+
+    _inactivityTimerId = setInterval(_verificarInactividad, 10000);
+}
+
+async function logout() {
+    try {
+        await api.post("/api/v1/usuarios/logout");
+    } finally {
+        if (_inactivityTimerId) {
+            clearInterval(_inactivityTimerId);
+            _inactivityTimerId = null;
+        }
+        localStorage.removeItem('token');
+        localStorage.removeItem('user_nombre');
+        localStorage.removeItem('user_perfil');
+        localStorage.removeItem(LAST_ACTIVITY_KEY);
+        window.location.href = "login.html";
+    }
 }
 

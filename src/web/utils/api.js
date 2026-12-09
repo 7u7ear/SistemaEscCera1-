@@ -28,8 +28,12 @@ const api = {
 
         if (response.status === 401) {
             console.warn('Sesión expirada o no autorizada');
-            // Opcional: Redirigir a login si es un fallo global
-            // window.location.href = '/login.html';
+            const isLoginPage = window.location.pathname.endsWith('login.html');
+            if (!isLoginPage) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('lastActivityAt');
+                window.location.href = 'login.html?reason=expired';
+            }
         }
 
         return response;

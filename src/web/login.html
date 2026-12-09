@@ -273,7 +273,7 @@
 <script>
     async function login() {
         const msg = document.getElementById('msg-login');
-        msg.classList.add('d-none');
+        msg.className = 'alert alert-danger d-none';
         
         const username = document.getElementById('log-username').value;
         const password = document.getElementById('log-password').value;
@@ -289,6 +289,7 @@
 
             if (res.ok) {
                 if (data.token) localStorage.setItem('token', data.token);
+                localStorage.setItem('lastActivityAt', String(Date.now()));
                 localStorage.setItem('user_nombre', data.user.nombre);
                 localStorage.setItem('user_perfil', data.user.perfil || 'Usuario');
                 window.location.href = "dashboard.html";
@@ -487,13 +488,22 @@
         }
     }
 
-    // Detectar token de recuperación en la URL al cargar la página
-    (function checkResetToken() {
+    // Detectar token de recuperación o motivo de cierre de sesión en la URL
+    (function checkUrlParams() {
         const params = new URLSearchParams(window.location.search);
         const token = params.get('reset_token');
         if (token) {
             resetTokenFromUrl = token;
             document.getElementById('modalResetPassword').classList.add('active');
+        }
+        const reason = params.get('reason');
+        if (reason === 'inactivity' || reason === 'expired') {
+            const msg = document.getElementById('msg-login');
+            msg.className = 'alert alert-warning';
+            msg.innerText = reason === 'inactivity'
+                ? 'Tu sesión se cerró automáticamente luego de 15 minutos de inactividad.'
+                : 'Tu sesión expiró. Por favor ingresá nuevamente.';
+            history.replaceState(null, '', '/login.html');
         }
     })();
 
