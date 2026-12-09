@@ -20,6 +20,7 @@ class DocenteService {
             ...docenteData,
             apellido: normalizeText(docenteData.apellido),
             nombre: normalizeText(docenteData.nombre),
+            direccion: docenteData.direccion ? normalizeText(docenteData.direccion) : null,
             email: normalizeEmail(docenteData.email),
             fichaCensal
         };

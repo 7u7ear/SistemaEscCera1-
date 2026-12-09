@@ -78,13 +78,14 @@ class AlumnoService {
             const apellido = normalizeText(data.apellido);
             const nombre = normalizeText(data.nombre);
             const email = normalizeEmail(data.email);
+            const direccion = data.direccion ? normalizeText(data.direccion) : null;
             const fechaNac = data.fecha_nacimiento ? String(data.fecha_nacimiento).trim() || null : null;
 
             // Insertar alumno
             const [result] = await connection.query(
                 `INSERT INTO alumnos (apellido, nombre, dni, fecha_nacimiento, direccion, email, created_at, updated_at) 
                  VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-                [apellido, nombre, data.dni, fechaNac, data.direccion || null, email || null]
+                [apellido, nombre, data.dni, fechaNac, direccion, email || null]
             );
             const alumnoId = result.insertId;
 
@@ -126,13 +127,14 @@ class AlumnoService {
             const apellido = normalizeText(data.apellido);
             const nombre = normalizeText(data.nombre);
             const email = normalizeEmail(data.email);
+            const direccion = data.direccion ? normalizeText(data.direccion) : null;
             const fechaNac = data.fecha_nacimiento ? String(data.fecha_nacimiento).trim() || null : null;
 
             await connection.query(
                 `UPDATE alumnos 
                  SET apellido = ?, nombre = ?, dni = ?, fecha_nacimiento = ?, direccion = ?, email = ?, updated_at = NOW() 
                  WHERE id = ?`,
-                [apellido, nombre, data.dni, fechaNac, data.direccion || null, email || null, id]
+                [apellido, nombre, data.dni, fechaNac, direccion, email || null, id]
             );
 
             // Si se pasa la lista de familiares, sincronizarla

@@ -136,13 +136,12 @@ function agregarFilaResponsable(fam = {}) {
             <div class="col-md-4">
                 <label class="form-label text-muted small fw-bold mb-1">Parentesco</label>
                 <select class="form-select form-select-sm familiar-parentesco">
-                    <option value="Padre" ${fam.parentesco === 'Padre' ? 'selected' : ''}>Padre</option>
-                    <option value="Madre" ${fam.parentesco === 'Madre' ? 'selected' : ''}>Madre</option>
-                    <option value="Tutor / Encargado" ${fam.parentesco === 'Tutor / Encargado' ? 'selected' : ''}>Tutor / Encargado</option>
-                    <option value="Abuelo/a" ${fam.parentesco === 'Abuelo/a' ? 'selected' : ''}>Abuelo/a</option>
-                    <option value="Tío/a" ${fam.parentesco === 'Tío/a' ? 'selected' : ''}>Tío/a</option>
-                    <option value="Hermano/a" ${fam.parentesco === 'Hermano/a' ? 'selected' : ''}>Hermano/a</option>
-                    <option value="Otro" ${!['Padre','Madre','Tutor / Encargado','Abuelo/a','Tío/a','Hermano/a'].includes(fam.parentesco) && fam.parentesco ? 'selected' : ''}>Otro</option>
+                    ${(() => {
+                        const pNorm = (fam.parentesco || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                        const stdOps = ['PADRE', 'MADRE', 'TUTOR / ENCARGADO', 'ABUELO/A', 'TIO/A', 'HERMANO/A', 'CONTACTO DE URGENCIA'];
+                        return stdOps.map(op => `<option value="${op}" ${pNorm === op ? 'selected' : ''}>${op}</option>`).join('')
+                            + `<option value="OTRO" ${pNorm && !stdOps.includes(pNorm) ? 'selected' : ''}>OTRO</option>`;
+                    })()}
                 </select>
             </div>
             <div class="col-md-4">

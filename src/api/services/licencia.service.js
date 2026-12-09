@@ -5,6 +5,7 @@ const logger = require('../services/logger.service');
 const AuditoriaService = require('./auditoria.service');
 const emailService = require('./email.service');
 const { generarHtmlNotificacionLicencia, generarHtmlResolucionLicencia } = require('../templates/licencia_notificacion_template');
+const { normalizeText } = require('../utils/string.util');
 
 class LicenciaService {
     async getAllLicencias() {
@@ -12,11 +13,14 @@ class LicenciaService {
     }
 
     async createLicencia(licenciaData, userId) {
-        const { 
-            docente_id, cargo_ids, fecha_inicio, fecha_fin, tipo_licencia, 
-            corresponde_expediente, expediente, observaciones, actualizar_puesto,
-            generar_tramite, codigo_tramite_id 
+        const {
+            docente_id, cargo_ids, fecha_inicio, fecha_fin,
+            corresponde_expediente, actualizar_puesto,
+            generar_tramite, codigo_tramite_id
         } = licenciaData;
+        const tipo_licencia = normalizeText(licenciaData.tipo_licencia);
+        const expediente = licenciaData.expediente ? normalizeText(licenciaData.expediente) : null;
+        const observaciones = licenciaData.observaciones ? normalizeText(licenciaData.observaciones) : null;
 
         let tramitacionId = null;
 
@@ -28,7 +32,7 @@ class LicenciaService {
                 expediente,
                 codigo_tramite_id,
                 estado: 'caratulado',
-                observaciones: `Trámite generado automáticamente por registro de licencia: ${tipo_licencia}`,
+                observaciones: normalizeText(`Trámite generado automáticamente por registro de licencia: ${tipo_licencia}`),
                 created_by: userId
             });
         }
@@ -69,7 +73,12 @@ class LicenciaService {
         const currentLicencia = await LicenciaRepository.findById(id);
         if (!currentLicencia) {throw new AppError('Licencia no encontrada', 404);}
 
-        await LicenciaRepository.update(id, updateData);
+        await LicenciaRepository.update(id, {
+            ...updateData,
+            ...(updateData.tipo_licencia !== undefined ? { tipo_licencia: normalizeText(updateData.tipo_licencia) } : {}),
+            ...(updateData.expediente !== undefined ? { expediente: updateData.expediente ? normalizeText(updateData.expediente) : null } : {}),
+            ...(updateData.observaciones !== undefined ? { observaciones: updateData.observaciones ? normalizeText(updateData.observaciones) : null } : {})
+        });
 
         // If license ends, restore cargo status to 'activo'
         if (finalizar_puesto && currentLicencia.cargo_id && currentLicencia.docente_id) {
@@ -94,7 +103,7 @@ class LicenciaService {
 
     async createTipoLicencia(cod, desc) {
         if (!cod || !desc) {throw new AppError('Código y descripción obligatorios', 400);}
-        return LicenciaRepository.createTipo(cod, desc);
+        return LicenciaRepository.createTipo(normalizeText(cod), normalizeText(desc));
     }
 
     async notificarNuevaLicencia(docenteId, targets, fechaInicio, fechaFin, tipoLicencia, expediente, observaciones) {

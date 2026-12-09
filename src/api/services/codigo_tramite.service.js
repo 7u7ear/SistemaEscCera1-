@@ -1,5 +1,6 @@
 const CodigoTramiteRepository = require('../models/codigo_tramite.model');
 const AppError = require('../../shared/errors/AppError');
+const { normalizeText } = require('../utils/string.util');
 
 class CodigoTramiteService {
     async getAll() {
@@ -11,8 +12,8 @@ class CodigoTramiteService {
             throw new AppError('Código y descripción son obligatorios', 400);
         }
         return CodigoTramiteRepository.create({
-            codigo: data.codigo,
-            descripcion_tramite: data.descripcion_tramite
+            codigo: normalizeText(data.codigo),
+            descripcion_tramite: normalizeText(data.descripcion_tramite)
         });
     }
 
@@ -20,8 +21,8 @@ class CodigoTramiteService {
         const existing = await CodigoTramiteRepository.findById(id);
         if (!existing) {throw new AppError('Código de trámite no encontrado', 404);}
         await CodigoTramiteRepository.update(id, {
-            codigo: data.codigo,
-            descripcion_tramite: data.descripcion_tramite || data.descripcion
+            codigo: normalizeText(data.codigo),
+            descripcion_tramite: normalizeText(data.descripcion_tramite || data.descripcion)
         });
     }
 
