@@ -1401,7 +1401,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-4">
-        <form id="formLicencia">
+        <form id="formLicencia" autocomplete="off">
             <input type="hidden" id="licenciaId">
             <div class="row g-3">
                 <div class="col-md-12">
@@ -1649,22 +1649,23 @@
         <h5 class="modal-title fw-bold">Crear Nuevo Usuario Administrativo</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
+      <form autocomplete="off" onsubmit="event.preventDefault(); ejecutarCrearUsuario();">
       <div class="modal-body p-4">
         <div class="mb-3">
             <label class="form-label text-muted small fw-bold">Nombre Completo</label>
-            <input type="text" id="crearNombre" class="form-control" placeholder="Ej: Juan Perez">
+            <input type="text" id="crearNombre" class="form-control" placeholder="Ej: Juan Perez" autocomplete="off">
         </div>
         <div class="mb-3">
             <label class="form-label text-muted small fw-bold">Email</label>
-            <input type="email" id="crearEmail" class="form-control" placeholder="ejemplo@bue.edu.ar (opcional)">
+            <input type="email" id="crearEmail" class="form-control" placeholder="ejemplo@bue.edu.ar (opcional)" autocomplete="off">
         </div>
         <div class="mb-3">
             <label class="form-label text-muted small fw-bold">Nombre de Usuario</label>
-            <input type="text" id="crearUsername" class="form-control" placeholder="Ej: jperez">
+            <input type="text" id="crearUsername" class="form-control" placeholder="Ej: jperez" autocomplete="off">
         </div>
         <div class="mb-3">
             <label class="form-label text-muted small fw-bold">Contraseña</label>
-            <input type="password" id="crearPassword" class="form-control">
+            <input type="password" id="crearPassword" class="form-control" autocomplete="new-password" data-lpignore="true">
         </div>
         <div class="mb-3">
             <label class="form-label text-muted small fw-bold">Perfiles (Roles)</label>
@@ -1676,9 +1677,10 @@
         </div>
       </div>
       <div class="modal-footer border-0">
-        <button class="btn btn-primary px-4 fw-bold" onclick="ejecutarCrearUsuario()">Crear Usuario</button>
-        <button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary px-4 fw-bold">Crear Usuario</button>
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
       </div>
+      </form>
     </div>
   </div>
 </div>

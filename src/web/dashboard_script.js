@@ -35,7 +35,27 @@ let modalHistorialReemplazos;
 // INICIO
 // ============================
 
+function aplicarAutocompleteOff(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('form:not([autocomplete])').forEach(f => f.setAttribute('autocomplete', 'off'));
+    root.querySelectorAll('input:not([autocomplete]), select:not([autocomplete]), textarea:not([autocomplete])').forEach(el => {
+        const type = (el.getAttribute('type') || '').toLowerCase();
+        el.setAttribute('autocomplete', type === 'password' ? 'new-password' : 'off');
+    });
+}
+
 window.addEventListener("DOMContentLoaded", () => {
+    aplicarAutocompleteOff(document);
+    if (typeof MutationObserver === 'function' && document.body) {
+        const observer = new MutationObserver(mutations => {
+            mutations.forEach(m => {
+                m.addedNodes.forEach(node => {
+                    if (node.nodeType === 1) aplicarAutocompleteOff(node);
+                });
+            });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
     cargarUsuario();
     modal = new bootstrap.Modal(document.getElementById('modalDocente'));
     modalCargo = new bootstrap.Modal(document.getElementById('modalCargo'));

@@ -64,13 +64,16 @@ async function verPlanillaFirmas() {
                 body { background: white !important; font-family: 'Inter', sans-serif; }
                 .card { box-shadow: none !important; border: none !important; padding: 0 !important; }
                 .planilla-header { display: block !important; margin-bottom: 10px; }
+                .table-responsive { overflow: visible !important; }
                 table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed; }
                 th, td { 
                     border: 1px solid #000 !important; 
-                    padding: 6px 3px !important; 
+                    padding: 5px 4px !important; 
                     font-size: 8pt; 
-                    overflow: hidden;
-                    text-overflow: ellipsis;
+                    white-space: normal;
+                    overflow-wrap: break-word;
+                    word-break: break-word;
+                    vertical-align: middle;
                 }
                 thead { display: table-header-group; background-color: #eee !important; -webkit-print-color-adjust: exact; }
                 .signature-cell { height: 35px; background-color: #fff !important; }
@@ -84,13 +87,18 @@ async function verPlanillaFirmas() {
             #seccion-planilla table { 
                 table-layout: fixed; 
                 width: 100%; 
+                min-width: 920px;
             }
             #seccion-planilla td {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
+                white-space: normal;
+                overflow-wrap: break-word;
+                word-break: break-word;
+                line-height: 1.25;
                 font-size: 0.85rem;
-                padding: 10px 5px !important;
+                padding: 8px 6px !important;
+            }
+            #seccion-planilla td.single-line {
+                white-space: nowrap;
             }
             #seccion-planilla th {
                 font-size: 0.8rem;
@@ -143,28 +151,29 @@ function renderPlanilla(data, fecha, turno) {
         <!-- LISTADO PRINCIPAL -->
         <div class="mb-4">
             <h6 class="fw-bold mb-3 no-print text-muted small">Lista de Firmas (Vista Previa)</h6>
+            <div class="table-responsive">
             <table class="table table-bordered align-middle">
                 <thead class="table-light">
                     <tr class="text-center align-middle">
-                        <th style="width: 15%">Apellido y Nombre</th>
-                        <th style="width: 12%">Materia</th>
-                        <th style="width: 5%">Curso</th>
-                        <th style="width: 6%">Puesto</th>
-                        <th style="width: 6%">Rol</th>
-                        <th style="width: 6%">Entrada<br><small>(Prog.)</small></th>
-                        <th style="width: 7%">Entrada</th>
-                        <th style="width: 11%">Firma Entrada</th>
-                        <th style="width: 6%">Salida<br><small>(Prog.)</small></th>
-                        <th style="width: 7%">Salida</th>
-                        <th style="width: 11%">Firma Salida</th>
-                        <th style="width: 8%">Obs.</th>
+                        <th style="width: 18%">Apellido y Nombre</th>
+                        <th style="width: 16%">Materia</th>
+                        <th style="width: 6%">Curso</th>
+                        <th style="width: 5%">Puesto</th>
+                        <th style="width: 5%">Rol</th>
+                        <th style="width: 7%">Entrada<br><small>(Prog.)</small></th>
+                        <th style="width: 6%">Entrada</th>
+                        <th style="width: 9%">Firma Entrada</th>
+                        <th style="width: 7%">Salida<br><small>(Prog.)</small></th>
+                        <th style="width: 6%">Salida</th>
+                        <th style="width: 9%">Firma Salida</th>
+                        <th style="width: 6%">Obs.</th>
                     </tr>
                 </thead>
                 <tbody>
     `;
 
     if (data.cargos.length === 0) {
-        html += `<tr><td colspan="10" class="text-center p-4 text-muted">No hay cargos programados para este día/turno.</td></tr>`;
+        html += `<tr><td colspan="12" class="text-center p-4 text-muted">No hay cargos programados para este día/turno.</td></tr>`;
     } else {
         data.cargos.forEach(c => {
             const docente = c.docente_display || '--------------------------';
@@ -179,8 +188,8 @@ function renderPlanilla(data, fecha, turno) {
 
             html += `
                 <tr>
-                    <td class="single-line" style="font-weight: 600; ${c.en_licencia ? 'color: #888; font-style: italic;' : ''}" title="${docente}">${docente}</td>
-                    <td class="single-line small" title="${materia}">${materia}</td>
+                    <td style="font-weight: 600; ${c.en_licencia ? 'color: #888; font-style: italic;' : ''}" title="${docente}">${docente}</td>
+                    <td class="small" title="${materia}">${materia}</td>
                     <td class="text-center single-line">${curso}</td>
                     <td class="text-center single-line"><b>${puesto}</b></td>
                     <td class="text-center fw-bold single-line">${rol}</td>
@@ -199,11 +208,13 @@ function renderPlanilla(data, fecha, turno) {
     html += `
                 </tbody>
             </table>
+            </div>
         </div>
 
         <!-- SECCIÓN LICENCIAS -->
         <div class="mt-5 pt-3">
             <h6 class="fw-bold mb-2"><i class="bi bi-calendar-x"></i> Personal de Licencia / Ausente</h6>
+            <div class="table-responsive">
             <table class="table table-bordered table-sm align-middle">
                 <thead class="table-light small">
                     <tr>
@@ -253,6 +264,7 @@ function renderPlanilla(data, fecha, turno) {
     html += `
                 </tbody>
             </table>
+            </div>
         </div>
         
         <div class="mt-5 text-end no-print">

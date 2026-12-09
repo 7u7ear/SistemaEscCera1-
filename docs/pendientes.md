@@ -69,8 +69,8 @@
 
 ## 🟡 MEDIA PRIORIDAD
 
-- [ ] **Evitar aviso de "Guardar contraseña" en Dashboard (`src/web/dashboard.html`)**: Agregar `autocomplete="new-password"` en `#crearPassword` (modal Crear Usuario) y `autocomplete="off"` en los formularios/inputs del dashboard para que el navegador no ofrezca guardar datos escolares ni autocompletarlos como contraseñas.
-- [ ] **Planilla de Firmas (`src/web/components/planillaFirmasComponent.js`)**: Evitar que se recorten el nombre completo del docente y la materia con `...` (actualmente `table-layout: fixed`, `white-space: nowrap`, `overflow: hidden` y `text-overflow: ellipsis` truncan textos largos tanto en pantalla como en `@media print`; permitir salto de línea y ajustar anchos de columna).
+- [x] **Evitar aviso de "Guardar contraseña" en Dashboard (`src/web/dashboard.html`, `src/web/dashboard_script.js`)**: Agregado `autocomplete="new-password"` y `<form autocomplete="off">` en `#modalCrearUsuario`, `autocomplete="off"` en `#formLicencia` y observador global en `dashboard_script.js` (2026-12-08).
+- [x] **Planilla de Firmas (`src/web/components/planillaFirmasComponent.js`)**: Quitados `white-space: nowrap` y `text-overflow: ellipsis` de las celdas de docente/materia, ajustados los anchos de columna y agregado `.table-responsive` visible al imprimir (2026-12-08).
 - [ ] **Diseño responsivo — Etapa 2 (componentes):** Etapa 1 completada (menú hamburguesa, `.main-content`, `flex-wrap`, pestañas deslizables y `login.html` adaptable — 2026-12-08); falta revisar `table-responsive` y grillas puntuales dentro de los componentes JS (`cursosHorarios`, `alumnos`, `cargos`, etc.).
 - [ ] Reportes y constancias en PDF (Alumno Regular, pases)
 
