@@ -25,8 +25,9 @@ describe('importar_bec_2026 helpers', () => {
     expect(parseExcelOrTextDate('')).toBeNull();
   });
 
-  it('extractValidEmail extrae el primer email válido en minúsculas', () => {
+  it('extractValidEmail extrae el primer email válido en minúsculas y corrige espacios junto al @', () => {
     expect(extractValidEmail(' Georgina.Lopez3@Bue.Edu.Ar / otro@mail.com ')).toBe('georgina.lopez3@bue.edu.ar');
+    expect(extractValidEmail('ROMINALANOSA @GMAIL.COM')).toBe('rominalanosa@gmail.com');
     expect(extractValidEmail('sin mail')).toBeNull();
   });
 

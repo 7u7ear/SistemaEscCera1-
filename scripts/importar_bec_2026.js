@@ -263,7 +263,8 @@ function parseExcelOrTextDate(raw) {
 
 function extractValidEmail(raw) {
     if (!raw) {return null;}
-    const parts = String(raw).split(/[\s,;\/]+/).map(s => normalizeEmail(s)).filter(Boolean);
+    const cleaned = String(raw).replace(/\s*@\s*/g, '@');
+    const parts = cleaned.split(/[\s,;\/]+/).map(s => normalizeEmail(s)).filter(Boolean);
     for (const p of parts) {
         if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p)) {
             return p;

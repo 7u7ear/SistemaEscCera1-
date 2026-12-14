@@ -145,6 +145,7 @@ async function main() {
     let cursoIngAux = { id: 'INGRESANTES_AUX', anio: '1º', division: '' };
     let cursosAuxDb = [];
     let systemUserId = 1;
+    let emailIsUnique = false;
     const usedEmails = new Set();
 
     if (!checkOnly) {
@@ -153,6 +154,17 @@ async function main() {
             console.error('❌ Falta migración fecha_nacimiento nullable.');
             await db.end();
             process.exit(1);
+        }
+
+        const [emailIdx] = await db.query("SHOW INDEX FROM alumnos WHERE Column_name = 'email' AND Non_unique = 0");
+        emailIsUnique = emailIdx.length > 0;
+        if (emailIsUnique) {
+            console.log('⚠️  alumnos.email sigue teniendo índice UNIQUE.');
+            if (apply) {
+                console.error('❌ Ejecutá primero database/migrations/2026_12_13_alumnos_email_non_unique.sql antes de --apply.');
+                await db.end();
+                process.exit(1);
+            }
         }
 
         const [cursosRows] = await db.query(
@@ -175,8 +187,10 @@ async function main() {
         const [adminRows] = await db.query("SELECT id FROM usuarios WHERE activo = 1 ORDER BY id ASC LIMIT 1");
         systemUserId = adminRows[0] ? adminRows[0].id : 1;
 
-        const [existingEmails] = await db.query("SELECT LOWER(email) AS email FROM alumnos WHERE email IS NOT NULL");
-        existingEmails.forEach(r => usedEmails.add(r.email));
+        if (emailIsUnique) {
+            const [existingEmails] = await db.query("SELECT LOWER(email) AS email FROM alumnos WHERE email IS NOT NULL");
+            existingEmails.forEach(r => usedEmails.add(r.email));
+        }
     }
 
     const stats = {
@@ -249,11 +263,6 @@ async function main() {
             const firstDni = !seenDni.has(dni);
             seenDni.add(dni);
             if (firstDni) {
-                if (emailAlumno && usedEmails.has(emailAlumno)) {
-                    stats.warnings.push(`[Fila ${item.rowNumber}] DNI ${dni}: email compartido/duplicado (${emailAlumno}), se guardará NULL.`);
-                    emailAlumno = null;
-                }
-                if (emailAlumno) {usedEmails.add(emailAlumno);}
                 stats.creados++;
             }
             const enrollKey = `${dni}|${cursoDb.id}|${anioLectivo}`;
@@ -267,7 +276,7 @@ async function main() {
             continue;
         }
 
-        const [existing] = await db.query("SELECT id, deleted_at FROM alumnos WHERE dni = ? LIMIT 1", [dni]);
+        const [existing] = await db.query("SELECT id, email, deleted_at FROM alumnos WHERE dni = ? LIMIT 1", [dni]);
 
         if (existing.length > 0) {
             const alumno = existing[0];
@@ -282,19 +291,20 @@ async function main() {
                 [alumno.id, anioLectivo]
             );
             const yaEnCurso = inscRows.some(i => Number(i.curso_id) === Number(cursoDb.id));
-            if (yaEnCurso) {
+            const necesitaEmail = (!alumno.email || !String(alumno.email).trim()) && Boolean(emailAlumno);
+            if (yaEnCurso && !necesitaEmail) {
                 stats.existentesYaMatriculados++;
                 continue;
             }
 
             if (!apply) {
                 const enrollKey = `${dni}|${cursoDb.id}|${anioLectivo}`;
-                if (seenEnrollment.has(enrollKey)) {
+                if (seenEnrollment.has(enrollKey) && !necesitaEmail) {
                     stats.existentesYaMatriculados++;
                 } else {
                     seenEnrollment.add(enrollKey);
                     stats.existentesCompletados++;
-                    countEnrollmentStat();
+                    if (!yaEnCurso) {countEnrollmentStat();}
                 }
                 continue;
             }
@@ -302,19 +312,24 @@ async function main() {
             const conn = await db.getConnection();
             try {
                 await conn.beginTransaction();
-                await conn.query(
-                    `INSERT INTO inscripciones (alumno_id, curso_id, anio_lectivo, created_at, updated_at)
-                     VALUES (?, ?, ?, NOW(), NOW())`,
-                    [alumno.id, cursoDb.id, anioLectivo]
-                );
-                await conn.query(
-                    `INSERT INTO alumno_movimientos (alumno_id, tipo_movimiento, fecha, detalle, usuario_id)
-                     VALUES (?, 'matriculacion', CURDATE(), ?, ?)`,
-                    [alumno.id, JSON.stringify({ curso_id: cursoDb.id, curso_nombre: item.target.label, anio_lectivo: anioLectivo }), systemUserId]
-                );
+                if (necesitaEmail) {
+                    await conn.query("UPDATE alumnos SET email = ?, updated_at = NOW() WHERE id = ?", [emailAlumno, alumno.id]);
+                }
+                if (!yaEnCurso) {
+                    await conn.query(
+                        `INSERT INTO inscripciones (alumno_id, curso_id, anio_lectivo, created_at, updated_at)
+                         VALUES (?, ?, ?, NOW(), NOW())`,
+                        [alumno.id, cursoDb.id, anioLectivo]
+                    );
+                    await conn.query(
+                        `INSERT INTO alumno_movimientos (alumno_id, tipo_movimiento, fecha, detalle, usuario_id)
+                         VALUES (?, 'matriculacion', CURDATE(), ?, ?)`,
+                        [alumno.id, JSON.stringify({ curso_id: cursoDb.id, curso_nombre: item.target.label, anio_lectivo: anioLectivo }), systemUserId]
+                    );
+                    countEnrollmentStat();
+                }
                 await conn.commit();
                 stats.existentesCompletados++;
-                countEnrollmentStat();
             } catch (err) {
                 await conn.rollback();
                 stats.warnings.push(`[Fila ${item.rowNumber}] Error matriculando DNI ${dni}: ${err.message}`);
@@ -322,11 +337,11 @@ async function main() {
                 conn.release();
             }
         } else {
-            if (emailAlumno && usedEmails.has(emailAlumno)) {
+            if (emailIsUnique && emailAlumno && usedEmails.has(emailAlumno)) {
                 stats.warnings.push(`[Fila ${item.rowNumber}] DNI ${dni}: email duplicado (${emailAlumno}), se guardará NULL.`);
                 emailAlumno = null;
             }
-            if (emailAlumno) {usedEmails.add(emailAlumno);}
+            if (emailIsUnique && emailAlumno) {usedEmails.add(emailAlumno);}
 
             if (!apply) {
                 if (!seenDni.has(dni)) {
