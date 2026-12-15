@@ -3,6 +3,7 @@ const {
     createAlumnoSchema,
     updateAlumnoSchema,
     inscribirAlumnoSchema,
+    desinscribirAlumnoSchema,
     paseCursoSchema,
     materiasAdeudadasSchema,
     registrarExamenSchema
@@ -71,10 +72,7 @@ class AlumnoController {
 
     async desinscribir(req, res, next) {
         try {
-            const { alumnoId, cursoId, anioLectivo } = req.body;
-            if (!alumnoId || !cursoId || !anioLectivo) {
-                return res.status(400).json({ error: 'Faltan parámetros requeridos (alumnoId, cursoId, anioLectivo)' });
-            }
+            const { alumnoId, cursoId, anioLectivo } = desinscribirAlumnoSchema.parse(req.body);
             await AlumnoService.desinscribirAlumno(alumnoId, cursoId, anioLectivo, req.user.id);
             res.json({ message: 'Alumno desinscrito correctamente' });
         } catch (err) {

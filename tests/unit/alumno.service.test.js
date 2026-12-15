@@ -14,6 +14,7 @@ jest.mock('../../src/api/services/auditoria.service', () => ({
 const db = require('../../config/database');
 const AuditoriaService = require('../../src/api/services/auditoria.service');
 const AlumnoService = require('../../src/api/services/alumno.service');
+const { desinscribirAlumnoSchema } = require('../../src/api/validations/alumno.validation');
 
 describe('AlumnoService', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -224,6 +225,55 @@ describe('AlumnoService', () => {
         10,
         expect.objectContaining({ observaciones: 'Abandono por cambio de domicilio' })
       );
+    });
+  });
+
+  describe('desinscribirAlumno & desinscribirAlumnoSchema', () => {
+    it('debe aceptar tanto camelCase como snake_case y normalizar los parámetros', () => {
+      expect(desinscribirAlumnoSchema.parse({ alumnoId: 10, cursoId: 3, anioLectivo: 2026 })).toEqual({
+        alumnoId: 10,
+        cursoId: 3,
+        anioLectivo: 2026
+      });
+      expect(desinscribirAlumnoSchema.parse({ alumno_id: '10', cursoId: 3, anioLectivo: 2026 })).toEqual({
+        alumnoId: 10,
+        cursoId: 3,
+        anioLectivo: 2026
+      });
+      expect(desinscribirAlumnoSchema.parse({ alumno_id: 10, curso_id: '3', anio_lectivo: '2026' })).toEqual({
+        alumnoId: 10,
+        cursoId: 3,
+        anioLectivo: 2026
+      });
+    });
+
+    it('debe rechazar si falta alguno de los parámetros requeridos', () => {
+      expect(() => desinscribirAlumnoSchema.parse({ cursoId: 3, anioLectivo: 2026 })).toThrow();
+    });
+
+    it('debe eliminar la inscripción, registrar movimiento y auditar BAJA_MATRICULA', async () => {
+      const mockConn = {
+        beginTransaction: jest.fn(),
+        query: jest.fn()
+          .mockResolvedValueOnce([[{ nombre: '2º1º' }]])
+          .mockResolvedValueOnce([{ affectedRows: 1 }])
+          .mockResolvedValueOnce([{ insertId: 77 }]),
+        commit: jest.fn(),
+        rollback: jest.fn(),
+        release: jest.fn()
+      };
+      db.getConnection.mockResolvedValue(mockConn);
+
+      await AlumnoService.desinscribirAlumno(10, 3, 2026, 2);
+
+      expect(mockConn.query.mock.calls[1][0]).toContain('DELETE FROM inscripciones');
+      expect(mockConn.query.mock.calls[1][1]).toEqual([10, 3, 2026]);
+      expect(mockConn.query.mock.calls[2][0]).toContain("'baja_inscripcion'");
+      expect(mockConn.commit).toHaveBeenCalled();
+      expect(AuditoriaService.registrar).toHaveBeenCalledWith(2, 'BAJA_MATRICULA', 'ALUMNOS', 10, {
+        curso_id: 3,
+        anio_lectivo: 2026
+      });
     });
   });
 });

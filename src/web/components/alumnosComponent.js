@@ -781,7 +781,7 @@ async function guardarMatriculacion() {
 async function confirmarDesinscripcion(alumnoId, cursoId, anioLectivo) {
     if (!confirm(`¿Está seguro de dar de baja la inscripción de este alumno del curso para el ciclo ${anioLectivo}? Se registrará este movimiento.`)) return;
 
-    const res = await api.post("/api/v1/alumnos/desinscribir", { alumno_id: alumnoId, cursoId, anioLectivo });
+    const res = await api.post("/api/v1/alumnos/desinscribir", { alumnoId, cursoId, anioLectivo });
     if (res.ok) {
         verFichaAlumno(alumnoId);
     } else {

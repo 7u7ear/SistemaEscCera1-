@@ -104,10 +104,36 @@ const registrarExamenSchema = z.object({
     observaciones: z.string().max(255).optional().nullable()
 });
 
+const positiveIntSchema = z.coerce.number().int().positive();
+
+const desinscribirAlumnoSchema = z.object({
+    alumnoId: positiveIntSchema.optional(),
+    alumno_id: positiveIntSchema.optional(),
+    cursoId: positiveIntSchema.optional(),
+    curso_id: positiveIntSchema.optional(),
+    anioLectivo: z.coerce.number().int().min(2000).max(2100).optional(),
+    anio_lectivo: z.coerce.number().int().min(2000).max(2100).optional()
+}).superRefine((data, ctx) => {
+    if (!(data.alumnoId ?? data.alumno_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'alumnoId es requerido', path: ['alumnoId'] });
+    }
+    if (!(data.cursoId ?? data.curso_id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'cursoId es requerido', path: ['cursoId'] });
+    }
+    if (!(data.anioLectivo ?? data.anio_lectivo)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'anioLectivo es requerido', path: ['anioLectivo'] });
+    }
+}).transform((data) => ({
+    alumnoId: data.alumnoId ?? data.alumno_id,
+    cursoId: data.cursoId ?? data.curso_id,
+    anioLectivo: data.anioLectivo ?? data.anio_lectivo
+}));
+
 module.exports = {
     createAlumnoSchema,
     updateAlumnoSchema,
     inscribirAlumnoSchema,
+    desinscribirAlumnoSchema,
     paseCursoSchema,
     materiasAdeudadasSchema,
     registrarExamenSchema
